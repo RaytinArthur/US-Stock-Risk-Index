@@ -274,32 +274,6 @@ const RiskGauge: React.FC<RiskGaugeProps> = ({ score, delta1w, delta1m }) => {
           </div>
         ) : null}
       </div>
-
-      {/* Compact 5-zone scale legend */}
-      <div className="grid grid-cols-5 gap-1.5 w-full max-w-[340px] mt-5">
-        {RISK_THRESHOLDS.map((zone) => {
-          const isActive = zone.level === threshold.level;
-          return (
-            <div
-              key={zone.level}
-              className={`rounded-lg px-1 py-1.5 text-center transition-all border ${
-                isActive ? 'bg-slate-800/90 border-slate-600/80' : 'bg-slate-900/40 border-slate-800/50 opacity-60'
-              }`}
-            >
-              <div
-                className="h-1 w-full rounded-full mb-1"
-                style={{ backgroundColor: zone.color, opacity: isActive ? 1 : 0.6 }}
-              />
-              <div className="text-[10px] font-semibold mono text-slate-300 leading-tight">
-                {zone.min}–{zone.max}
-              </div>
-              <div className="text-[9px] text-slate-400 truncate mt-0.5">
-                {zone.level.replace(' Risk', '')}
-              </div>
-            </div>
-          );
-        })}
-      </div>
     </div>
   );
 };

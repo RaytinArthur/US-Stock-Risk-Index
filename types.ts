@@ -120,6 +120,19 @@ export interface MarketContext {
   } | null;
 }
 
+export interface ZoneStat {
+  id: 'calm' | 'normal' | 'fear';
+  label: string;
+  range: string;
+  min: number;
+  max: number;
+  days: number;
+  avg3mPct: number | null;
+  avg6mPct: number | null;
+  avg12mPct: number | null;
+  winRate12mPct: number | null;
+}
+
 export interface RiskData {
   totalScore: number;
   scoreDelta1w: number | null;
@@ -134,6 +147,8 @@ export interface RiskData {
   indicators: Indicator[];
   contributions: ContributionItem[];
   history: CompositePoint[];
+  zoneStats: ZoneStat[];
+  zoneStatsSince: string;
   marketContext: MarketContext;
   sources: GroundingSource[];
 }

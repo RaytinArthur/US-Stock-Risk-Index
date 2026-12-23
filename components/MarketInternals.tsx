@@ -252,8 +252,8 @@ const MarketInternals: React.FC<MarketInternalsProps> = ({ context }) => {
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-4 border-t border-slate-800/60">
             {funding?.sofr !== null && funding?.sofr !== undefined && (
               <div className="rounded-xl bg-slate-950/55 border border-slate-800/60 px-3 py-2">
-                <div className="text-[10px] uppercase tracking-wider text-slate-500 font-semibold">
-                  NY Fed SOFR
+                <div className="text-[10px] uppercase tracking-wider text-slate-500 font-semibold whitespace-nowrap">
+                  SOFR Rate
                 </div>
                 <div className="text-sm font-bold mono text-slate-100 mt-0.5">
                   {funding.sofr.toFixed(2)}%
@@ -265,8 +265,8 @@ const MarketInternals: React.FC<MarketInternalsProps> = ({ context }) => {
             )}
             {funding?.effr !== null && funding?.effr !== undefined && (
               <div className="rounded-xl bg-slate-950/55 border border-slate-800/60 px-3 py-2">
-                <div className="text-[10px] uppercase tracking-wider text-slate-500 font-semibold">
-                  Fed Funds (EFFR)
+                <div className="text-[10px] uppercase tracking-wider text-slate-500 font-semibold whitespace-nowrap">
+                  Fed Funds
                 </div>
                 <div className="text-sm font-bold mono text-slate-100 mt-0.5">
                   {funding.effr.toFixed(2)}%
@@ -280,8 +280,8 @@ const MarketInternals: React.FC<MarketInternalsProps> = ({ context }) => {
             )}
             {spx && spx.distMa200Pct !== null && (
               <div className="rounded-xl bg-slate-950/55 border border-slate-800/60 px-3 py-2">
-                <div className="text-[10px] uppercase tracking-wider text-slate-500 font-semibold">
-                  SPX vs 200D MA
+                <div className="text-[10px] uppercase tracking-wider text-slate-500 font-semibold whitespace-nowrap">
+                  vs 200D MA
                 </div>
                 <div
                   className={`text-sm font-bold mono mt-0.5 ${
@@ -298,8 +298,8 @@ const MarketInternals: React.FC<MarketInternalsProps> = ({ context }) => {
             )}
             {spx && spx.drawdown52wPct !== null && (
               <div className="rounded-xl bg-slate-950/55 border border-slate-800/60 px-3 py-2">
-                <div className="text-[10px] uppercase tracking-wider text-slate-500 font-semibold">
-                  52W Drawdown
+                <div className="text-[10px] uppercase tracking-wider text-slate-500 font-semibold whitespace-nowrap">
+                  1Y Drawdown
                 </div>
                 <div
                   className={`text-sm font-bold mono mt-0.5 ${
