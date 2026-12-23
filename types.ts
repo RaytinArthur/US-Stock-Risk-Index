@@ -1,9 +1,9 @@
 export enum RiskLevel {
-  VERY_LOW = 'Very Low',
-  LOW = 'Low',
-  MODERATE = 'Moderate',
-  ELEVATED = 'Elevated',
-  EXTREME = 'Extreme Risk'
+  EXTREME_FROTH = 'Escape Top',
+  OVERHEATED = 'Overheated',
+  NORMAL = 'Normal',
+  PULLBACK = 'Dip Watch',
+  EXTREME_PANIC = 'Prime Dip-Buy'
 }
 
 export type IndicatorStatus = 'live' | 'fallback_source' | 'stale';
@@ -120,8 +120,10 @@ export interface MarketContext {
   } | null;
 }
 
+export type ZoneId = 'escape' | 'overheat' | 'normal' | 'pullback' | 'panic';
+
 export interface ZoneStat {
-  id: 'calm' | 'normal' | 'fear';
+  id: ZoneId;
   label: string;
   range: string;
   min: number;
@@ -135,6 +137,9 @@ export interface ZoneStat {
 
 export interface RiskData {
   totalScore: number;
+  termInverted: boolean;
+  termRatio: number | null;
+  spxRsi14: number | null;
   scoreDelta1w: number | null;
   scoreDelta1m: number | null;
   lastUpdated: string;

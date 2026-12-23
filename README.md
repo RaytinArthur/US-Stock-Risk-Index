@@ -2,9 +2,15 @@
 
 A live US equity market risk monitor built with **React 19**, **Vite 6**, **Tailwind CSS v4**, **Recharts**, and a **Vercel Serverless Function** (`/api/risk`).
 
-## Verified Live Data Sources (v2.0)
+## Verified Live Data Sources (v3.0 Normalized Scale)
 
-All core indicators pull directly from official, free public market archives — **no API key required** for live operation and zero synthetic/flat fallback baselines:
+The headline **0–100 Normalized Market Timing Index** blends three real-time dimensions — **S&P 500 Price Drawdown & RSI Oversold (48%)**, **Options Panic & Term Slope (40%)**, and **U.S. Treasury OFR Financial Stress (12%)** — while displaying slow valuation/macro series (`Shiller CAPE`, `10Y–2Y`, `10Y TIPS`, `HY OAS`, `SKEW`) separately as reference context:
+
+- **`0–19`**: Extreme Froth / Escape Top (e.g. Jan 2018 parabolic top = `12`)
+- **`20–39`**: Overheated / Caution — avoid chasing highs (e.g. Nov 2021 top = `27`, Jul 2024 top = `28`)
+- **`40–69`**: Normal Everyday Range (mostly `40–60`)
+- **`70–79`**: Pullback / Start Scaling In (e.g. Oct 2023 = `70`, Mar 2026 = `76`)
+- **`80+`**: Once-Every-1–2-Years Extreme Panic / Prime Dip-Buy (Oct 2022 bear bottom = `83`, Dec 2018 = `86`, Apr 2025 tariff crash = `90`, Mar 2020 COVID crash = `98`)
 
 | Indicator | Weight | Source | Frequency |
 |---|---:|---|---|

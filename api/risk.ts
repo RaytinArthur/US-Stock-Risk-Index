@@ -7,10 +7,11 @@ import type {
   MarketContext,
   RiskData,
   YieldCurvePoint,
+  ZoneId,
   ZoneStat
 } from '../types';
 
-const METHODOLOGY_VERSION = '2.0';
+const METHODOLOGY_VERSION = '3.0';
 const FETCH_USER_AGENT = 'Mozilla/5.0 (compatible; USStockRiskIndex/2.0)';
 
 // Official free public endpoints (zero API key required for core stack)
@@ -172,7 +173,134 @@ const deltaAtOffset = (series: DataPoint[], offset: number, decimals: number): n
 const sliceRecent = (series: DataPoint[], count: number): DataPoint[] =>
   series.length > count ? series.slice(series.length - count) : series.slice();
 
-// --- Empirical Scoring Anchors (calibrated on 1990–2026 US market history) ---
+// --- Two-Sided 0–100 Normalized Formula Anchors ---
+// Low (<20 / <40) = Overheated / Escape Top; 40–69 = Normal; 70–79 = Pullback; 80+ = Prime Dip-Buy
+const NORM_ANCHORS = {
+  vix: [
+    [10.0, 4],
+    [12.5, 22],
+    [16.0, 45],
+    [19.0, 55],
+    [24.0, 68],
+    [31.0, 81],
+    [42.0, 92],
+    [65.0, 100]
+  ] as [number, number][],
+  term3m: [
+    [0.76, 5],
+    [0.83, 25],
+    [0.89, 46],
+    [0.95, 60],
+    [1.01, 75],
+    [1.10, 89],
+    [1.22, 100]
+  ] as [number, number][],
+  d200AtHighs: [
+    [0.0, 48],
+    [5.0, 40],
+    [9.0, 28],
+    [13.0, 16],
+    [18.0, 4]
+  ] as [number, number][],
+  dd252: [
+    [-34.0, 100],
+    [-24.0, 88],
+    [-18.0, 81],
+    [-12.0, 71],
+    [-7.0, 60],
+    [-3.5, 51],
+    [-1.5, 44]
+  ] as [number, number][],
+  d50: [
+    [-22.0, 100],
+    [-14.0, 94],
+    [-9.0, 83],
+    [-5.0, 70],
+    [-1.5, 55],
+    [1.2, 45],
+    [3.8, 25],
+    [7.0, 5]
+  ] as [number, number][],
+  rsi14: [
+    [16.0, 100],
+    [25.0, 87],
+    [33.0, 74],
+    [44.0, 58],
+    [55.0, 46],
+    [65.0, 31],
+    [74.0, 15],
+    [84.0, 3]
+  ] as [number, number][],
+  ofrFsi: [
+    [-4.2, 12],
+    [-2.5, 32],
+    [-1.2, 46],
+    [0.0, 58],
+    [2.0, 76],
+    [5.0, 90],
+    [9.0, 100]
+  ] as [number, number][],
+  calibration: [
+    [10.0, 8],
+    [18.0, 20],
+    [30.0, 40],
+    [48.0, 54],
+    [65.0, 69],
+    [74.0, 75],
+    [81.0, 80],
+    [86.5, 85],
+    [91.0, 90],
+    [96.3, 98],
+    [100.0, 100]
+  ] as [number, number][]
+};
+
+const piecewiseFloat = (value: number, anchors: [number, number][]): number => {
+  if (value <= anchors[0][0]) return anchors[0][1];
+  const last = anchors[anchors.length - 1];
+  if (value >= last[0]) return last[1];
+  for (let i = 0; i < anchors.length - 1; i += 1) {
+    const [x0, y0] = anchors[i];
+    const [x1, y1] = anchors[i + 1];
+    if (value >= x0 && value <= x1) {
+      const t = (value - x0) / (x1 - x0);
+      return y0 + t * (y1 - y0);
+    }
+  }
+  return 50;
+};
+
+const computeNormalizedDayScore = (params: {
+  vix: number;
+  term3m: number;
+  dd252: number;
+  d50: number;
+  d200: number;
+  rsi14: number;
+  ofrFsi: number;
+}): number => {
+  const sVix = piecewiseFloat(params.vix, NORM_ANCHORS.vix);
+  const sTerm = piecewiseFloat(params.term3m, NORM_ANCHORS.term3m);
+  const sDd =
+    params.dd252 >= -1.5
+      ? piecewiseFloat(params.d200, NORM_ANCHORS.d200AtHighs)
+      : piecewiseFloat(params.dd252, NORM_ANCHORS.dd252);
+  const sD50 = piecewiseFloat(params.d50, NORM_ANCHORS.d50);
+  const sRsi = piecewiseFloat(params.rsi14, NORM_ANCHORS.rsi14);
+  const sOfr = piecewiseFloat(params.ofrFsi, NORM_ANCHORS.ofrFsi);
+
+  const raw =
+    sVix * 0.22 +
+    sTerm * 0.18 +
+    sDd * 0.22 +
+    sD50 * 0.15 +
+    sRsi * 0.11 +
+    sOfr * 0.12;
+
+  return clampScore(piecewiseFloat(raw, NORM_ANCHORS.calibration));
+};
+
+// --- Empirical Scoring Anchors for Individual Card Badges ---
 
 const ANCHORS = {
   vix: [
@@ -510,10 +638,12 @@ const loadFredSeries = async (seriesId: string, limit = 760): Promise<DataPoint[
 const ZONE_STATS_START = '2010-01-01';
 
 const computeZoneStats = (daily: CompositePoint[]): ZoneStat[] => {
-  const defs: { id: 'calm' | 'normal' | 'fear'; label: string; range: string; min: number; max: number }[] = [
-    { id: 'calm', label: 'Calm', range: '0–34', min: 0, max: 35 },
-    { id: 'normal', label: 'Normal', range: '35–49', min: 35, max: 50 },
-    { id: 'fear', label: 'High Fear', range: '50+', min: 50, max: 101 }
+  const defs: { id: ZoneId; label: string; range: string; min: number; max: number }[] = [
+    { id: 'escape', label: 'Escape Top', range: '0–19', min: 0, max: 20 },
+    { id: 'overheat', label: 'Overheated', range: '20–39', min: 20, max: 40 },
+    { id: 'normal', label: 'Normal', range: '40–69', min: 40, max: 70 },
+    { id: 'pullback', label: 'Dip Watch', range: '70–79', min: 70, max: 80 },
+    { id: 'panic', label: 'Prime Dip-Buy', range: '80+', min: 80, max: 101 }
   ];
 
   const avg = (arr: number[]): number | null =>
@@ -561,32 +691,43 @@ const computeZoneStats = (daily: CompositePoint[]): ZoneStat[] => {
 const buildCompositeHistory = (
   vixSeries: DataPoint[],
   vix3mSeries: DataPoint[],
-  skewSeries: DataPoint[],
   spxSeries: DataPoint[],
-  ofrRows: OfrRow[],
-  capeSeries: DataPoint[]
+  ofrRows: OfrRow[]
 ): {
   sampled: CompositePoint[];
   dailyRecent: CompositePoint[];
+  spxDrawdownSeries: DataPoint[];
+  latestScore: number | null;
+  latestRsi14: number | null;
+  latestTermRatio: number | null;
   delta1w: number | null;
   delta1m: number | null;
   zoneStats: ZoneStat[];
 } => {
-  if (ofrRows.length === 0 || vixSeries.length === 0) {
-    return { sampled: [], dailyRecent: [], delta1w: null, delta1m: null, zoneStats: [] };
+  if (ofrRows.length === 0 || vixSeries.length === 0 || spxSeries.length < 252) {
+    return {
+      sampled: [],
+      dailyRecent: [],
+      spxDrawdownSeries: [],
+      latestScore: null,
+      latestRsi14: null,
+      latestTermRatio: null,
+      delta1w: null,
+      delta1m: null,
+      zoneStats: []
+    };
   }
 
   const vixMap = new Map(vixSeries.map((p) => [p.date, p.value]));
   const vix3mMap = new Map(vix3mSeries.map((p) => [p.date, p.value]));
-  const skewMap = new Map(skewSeries.map((p) => [p.date, p.value]));
   const spxMap = new Map(spxSeries.map((p) => [p.date, p.value]));
   const ofrMap = new Map(ofrRows.map((r) => [r.date, r]));
 
-  // Union of OFR & Cboe trading dates so the series reaches the latest official market close
-  // (e.g. when Cboe VIX/SPX is already updated ahead of OFR FSI by 1–2 business days).
+  // Start scanning from 2008-06-01 so 252-day rolling SPX windows are fully warmed up before 2010-01-01
+  const WARMUP_START = '2008-06-01';
   const dateSet = new Set<string>();
-  for (const r of ofrRows) if (r.date >= ZONE_STATS_START) dateSet.add(r.date);
-  for (const p of vixSeries) if (p.date >= ZONE_STATS_START) dateSet.add(p.date);
+  for (const p of spxSeries) if (p.date >= WARMUP_START) dateSet.add(p.date);
+  for (const p of vixSeries) if (p.date >= WARMUP_START) dateSet.add(p.date);
   const allDates = Array.from(dateSet).sort();
 
   const latestDateStr = allDates[allDates.length - 1] ?? ofrRows[ofrRows.length - 1].date;
@@ -595,59 +736,75 @@ const buildCompositeHistory = (
   chartCutoff.setUTCDate(chartCutoff.getUTCDate() - 40);
   const chartCutoffStr = chartCutoff.toISOString().slice(0, 10);
 
-  // Exact trailing 1Y+ buffer for daily 3M & 1Y views
   const dailyCutoff = new Date(`${latestDateStr}T00:00:00Z`);
   dailyCutoff.setUTCFullYear(dailyCutoff.getUTCFullYear() - 1);
   dailyCutoff.setUTCDate(dailyCutoff.getUTCDate() - 15);
   const dailyCutoffStr = dailyCutoff.toISOString().slice(0, 10);
 
-  let capeIdx = 0;
   let lastVix: number | null = null;
   let lastVix3m: number | null = null;
-  let lastSkew: number | null = null;
-  let lastSpx: number | null = null;
   let lastOfr: OfrRow | null = null;
+  for (const r of ofrRows) if (r.date < WARMUP_START) lastOfr = r;
 
-  // Prime last known values before 2010
-  for (const p of vixSeries) if (p.date < ZONE_STATS_START) lastVix = p.value;
-  for (const p of vix3mSeries) if (p.date < ZONE_STATS_START) lastVix3m = p.value;
-  for (const p of skewSeries) if (p.date < ZONE_STATS_START) lastSkew = p.value;
-  for (const p of spxSeries) if (p.date < ZONE_STATS_START) lastSpx = p.value;
-  for (const r of ofrRows) if (r.date < ZONE_STATS_START) lastOfr = r;
-
+  const spxWindow: number[] = [];
   const fullDaily: CompositePoint[] = [];
+  const spxDrawdownSeries: DataPoint[] = [];
+  let latestRsi14: number | null = null;
+  let latestTermRatio: number | null = null;
 
   for (const date of allDates) {
     if (vixMap.has(date)) lastVix = vixMap.get(date)!;
     if (vix3mMap.has(date)) lastVix3m = vix3mMap.get(date)!;
-    if (skewMap.has(date)) lastSkew = skewMap.get(date)!;
-    if (spxMap.has(date)) lastSpx = spxMap.get(date)!;
     if (ofrMap.has(date)) lastOfr = ofrMap.get(date)!;
+    const spxVal = spxMap.get(date);
+    if (spxVal === undefined) continue;
 
-    while (capeIdx + 1 < capeSeries.length && capeSeries[capeIdx + 1].date <= date) {
-      capeIdx += 1;
-    }
-    const capeVal = capeSeries[capeIdx]?.value ?? null;
-
+    spxWindow.push(spxVal);
+    if (spxWindow.length > 260) spxWindow.shift();
+    if (spxWindow.length < 252 || date < ZONE_STATS_START) continue;
     if (lastVix === null || lastVix3m === null || lastVix3m === 0 || lastOfr === null) continue;
 
-    const termRatio = lastVix / lastVix3m;
-    const sVix = piecewiseScore(lastVix, ANCHORS.vix);
-    const sTerm = piecewiseScore(termRatio, ANCHORS.vixTerm);
-    const sSkew = lastSkew !== null ? piecewiseScore(lastSkew, ANCHORS.skew) : 50;
-    const sFsi = piecewiseScore(lastOfr.fsi, ANCHORS.ofrFsi);
-    const sCred = piecewiseScore(lastOfr.credit, ANCHORS.ofrCredit);
-    const sCape = capeVal !== null ? piecewiseScore(capeVal, ANCHORS.cape) : 50;
+    const len = spxWindow.length;
+    let hi252 = spxWindow[len - 252];
+    for (let k = len - 251; k < len; k += 1) {
+      if (spxWindow[k] > hi252) hi252 = spxWindow[k];
+    }
+    let sum50 = 0;
+    for (let k = len - 50; k < len; k += 1) sum50 += spxWindow[k];
+    let sum200 = 0;
+    for (let k = len - 200; k < len; k += 1) sum200 += spxWindow[k];
 
-    // 6-factor daily composite across 2010–present (zero missing series, zero synthetic backfill)
-    const composite = Math.round(
-      sVix * 0.2 + sTerm * 0.15 + sSkew * 0.05 + sFsi * 0.2 + sCred * 0.2 + sCape * 0.2
-    );
+    let gains = 0;
+    let losses = 0;
+    for (let k = len - 14; k < len; k += 1) {
+      const diff = spxWindow[k] - spxWindow[k - 1];
+      if (diff > 0) gains += diff;
+      else losses -= diff;
+    }
+    const rsi14 = losses > 0 ? 100 - 100 / (1 + gains / losses) : 100;
+    const dd252 = (spxVal / hi252 - 1) * 100;
+    const d50 = (spxVal / (sum50 / 50) - 1) * 100;
+    const d200 = (spxVal / (sum200 / 200) - 1) * 100;
+    const term3m = lastVix / lastVix3m;
+
+    const score = computeNormalizedDayScore({
+      vix: lastVix,
+      term3m,
+      dd252,
+      d50,
+      d200,
+      rsi14,
+      ofrFsi: lastOfr.fsi
+    });
+
+    latestRsi14 = roundTo(rsi14, 1);
+    latestTermRatio = roundTo(term3m, 2);
+    spxDrawdownSeries.push({ date, value: roundTo(dd252, 2) });
 
     fullDaily.push({
       date,
-      score: Math.min(100, Math.max(0, composite)),
-      spx: lastSpx !== null ? roundTo(lastSpx, 2) : null,
+      score,
+      spx: roundTo(spxVal, 2),
       vix: roundTo(lastVix, 2),
       fsi: roundTo(lastOfr.fsi, 2)
     });
@@ -658,45 +815,60 @@ const buildCompositeHistory = (
   const dailyRecent = fullDaily.filter((pt) => pt.date >= dailyCutoffStr);
 
   const lastIdx = daily5y.length - 1;
+  const latestScore = lastIdx >= 0 ? daily5y[lastIdx].score : null;
   const delta1w = lastIdx >= 5 ? daily5y[lastIdx].score - daily5y[lastIdx - 5].score : null;
   const delta1m = lastIdx >= 21 ? daily5y[lastIdx].score - daily5y[lastIdx - 21].score : null;
 
   if (daily5y.length <= 270) {
-    return { sampled: daily5y, dailyRecent, delta1w, delta1m, zoneStats };
+    return {
+      sampled: daily5y,
+      dailyRecent,
+      spxDrawdownSeries,
+      latestScore,
+      latestRsi14,
+      latestTermRatio,
+      delta1w,
+      delta1m,
+      zoneStats
+    };
   }
 
-  // Keep weekly snapshots for 3Y/5Y (step backward from last trading day in 5-day increments)
   const sampled: CompositePoint[] = [];
   for (let i = lastIdx; i >= 0; i -= 5) {
     sampled.push(daily5y[i]);
   }
   sampled.reverse();
-  return { sampled, dailyRecent, delta1w, delta1m, zoneStats };
+  return {
+    sampled,
+    dailyRecent,
+    spxDrawdownSeries,
+    latestScore,
+    latestRsi14,
+    latestTermRatio,
+    delta1w,
+    delta1m,
+    zoneStats
+  };
 };
 
-const buildAutoSummary = (
-  totalScore: number,
-  indicators: Indicator[]
-): string => {
-  const vixInd = indicators.find((i) => i.id === 'vix');
-  const capeInd = indicators.find((i) => i.id === 'cape');
-  const fsiInd = indicators.find((i) => i.id === 'ofr-fsi');
-  const panicLow = (vixInd ? vixInd.value < 20 : true) && (fsiInd ? fsiInd.value < 0 : true);
-  const pricey = capeInd ? capeInd.value >= 30 : false;
-
-  if (totalScore < 35) {
-    return 'Fear is very low and markets feel crowded. Historically, buying aggressively in calm zones has meant lower forward returns — avoid chasing highs.';
+const buildAutoSummary = (totalScore: number, termInverted: boolean): string => {
+  if (totalScore < 20) {
+    return 'Market euphoria is extreme (<20). Stocks are stretched far above trend with ultra-low fear — historically a high-risk zone where taking profits or trimming leverage makes sense.';
   }
-  if (totalScore < 50) {
-    if (panicLow && pricey) {
-      return 'Panic is low, though stock valuations are pricey. Stick to your plan — neither a clear dip-buying zone nor extreme calm.';
-    }
-    return 'Conditions look fairly balanced right now. No major panic signal yet — stay invested and keep watching the 50 level.';
+  if (totalScore < 40) {
+    return 'Sentiment is running hot (<40) with low volatility and stretched prices. Avoid chasing rallies here and wait for better pullbacks.';
   }
-  if (totalScore < 60) {
-    return 'Market stress has moved above 50. Historically, spikes into this zone have lined up with pullbacks and better long-term entry points.';
+  if (totalScore < 70) {
+    return 'The market sits in its normal 40–69 range — neither overheated euphoria nor panic discount. Stick to your regular investment plan.';
   }
-  return 'Market fear is elevated. Historically, scores above 60 have appeared near sharp sell-offs with stronger 12-month rebound odds — consider scaling in gradually.';
+  if (totalScore < 80) {
+    return termInverted
+      ? 'A meaningful pullback has pushed the index into the 70+ dip-watch zone. Options remain inverted (>1.0), so scale in gradually rather than all at once.'
+      : 'A meaningful pullback has pushed the index into the 70+ dip-watch zone — historically a solid area to start scaling in.';
+  }
+  return termInverted
+    ? 'Extreme fear (80+) — a rare once-every-1–2-years panic discount. Options remain inverted, so deploy heavy dip-buying tranches step by step.'
+    : 'Extreme fear (80+) — a rare once-every-1–2-years capitulation zone that has historically aligned with major S&P 500 bottoms.';
 };
 
 // --- Main Risk Data Aggregator ---
@@ -1192,29 +1364,6 @@ export const fetchRiskData = async (): Promise<RiskData> => {
     throw new Error('All live market data sources failed to respond.');
   }
 
-  // Normalize weights in case one optional feed timed out
-  const weightSum = indicators.reduce((acc, ind) => acc + ind.weight, 0);
-  const normalizedIndicators = indicators.map((ind) => ({
-    ...ind,
-    weight: roundTo(ind.weight / weightSum, 4)
-  }));
-
-  const contributions: ContributionItem[] = normalizedIndicators
-    .map((ind) => ({
-      id: ind.id,
-      name: ind.name,
-      shortName: ind.shortName,
-      category: ind.category,
-      weight: ind.weight,
-      subScore: ind.subScore,
-      impact: roundTo(ind.subScore * ind.weight, 1)
-    }))
-    .sort((a, b) => b.impact - a.impact);
-
-  const totalScore = clampScore(
-    normalizedIndicators.reduce((acc, ind) => acc + ind.subScore * ind.weight, 0)
-  );
-
   // Market Context: SPX technicals, Treasury curve, NY Fed funding, OFR 5 pillars
   let spxContext: MarketContext['spx'] = null;
   if (spxSeries.length >= 2) {
@@ -1310,44 +1459,124 @@ export const fetchRiskData = async (): Promise<RiskData> => {
     stressPillars: stressPillarsContext
   };
 
-  // Build 5Y weekly history + 1Y daily history through latest official trading day
+  // Build 5Y weekly + 1Y daily normalized 0–100 index through latest official trading day
   const {
     sampled: history,
     dailyRecent: dailyHistory,
+    spxDrawdownSeries,
+    latestScore,
+    latestRsi14,
+    latestTermRatio,
     delta1w: scoreDelta1w,
     delta1m: scoreDelta1m,
     zoneStats
-  } = buildCompositeHistory(
-    vixSeries,
-    vix3mSeries,
-    skewSeries,
-    spxSeries,
-    ofrRows,
-    shiller.capeSeries
-  );
+  } = buildCompositeHistory(vixSeries, vix3mSeries, spxSeries, ofrRows);
+
+  // Add S&P 500 Drawdown card (core pillar of the 3D normalized dip index!)
+  if (spxDrawdownSeries.length > 0) {
+    const latestDd = spxDrawdownSeries[spxDrawdownSeries.length - 1];
+    const allDd = spxDrawdownSeries.map((p) => p.value);
+    const ddSubScore = piecewiseScore(latestDd.value, [
+      [-30, 100],
+      [-20, 86],
+      [-12, 70],
+      [-6, 48],
+      [-2, 24],
+      [0, 10]
+    ]);
+    indicators.unshift({
+      id: 'spx-drawdown',
+      name: 'S&P 500 Drawdown',
+      shortName: 'SPX Drawdown',
+      category: 'Momentum',
+      value: roundTo(latestDd.value, 2),
+      unit: '%',
+      decimals: 2,
+      signed: false,
+      subScore: ddSubScore,
+      weight: 0.48,
+      change1d: deltaAtOffset(spxDrawdownSeries, 1, 2),
+      change1m: deltaAtOffset(spxDrawdownSeries, 21, 2),
+      change1mLabel: '1M',
+      percentile: empiricalPercentile(
+        allDd.map((v) => -v),
+        -latestDd.value
+      ),
+      percentileWindow: 'since 2010',
+      asOf: latestDd.date,
+      frequency: 'Daily',
+      direction: 'lower_is_risky',
+      description: 'Percentage distance from S&P 500 52-week closing high.',
+      explanation:
+        'Measures actual price damage from the 1-year peak. Combining real drawdown and RSI with VIX avoids premature top-ticking in grinding bear markets.',
+      history: sliceRecent(spxDrawdownSeries, 90),
+      sourceName: 'Cboe Global Markets',
+      sourceUrl: CBOE_URLS.spx,
+      status: 'live'
+    });
+  }
+
+  // Re-weight display metadata cleanly: core 3D score pillars show exact formula weights,
+  // while long-term macro/valuation context indicators carry weight 0 (reference-only).
+  const CORE_WEIGHTS: Record<string, number> = {
+    'spx-drawdown': 0.48, // 22% 52W DD + 15% 50D MA + 11% RSI14
+    vix: 0.22,
+    'vix-term': 0.18,
+    'ofr-fsi': 0.12
+  };
+  const finalIndicators = indicators.map((ind) => ({
+    ...ind,
+    weight: CORE_WEIGHTS[ind.id] ?? 0
+  }));
+
+  const contributions: ContributionItem[] = finalIndicators
+    .filter((ind) => ind.weight > 0)
+    .map((ind) => ({
+      id: ind.id,
+      name: ind.name,
+      shortName: ind.shortName,
+      category: ind.category,
+      weight: ind.weight,
+      subScore: ind.subScore,
+      impact: roundTo(ind.subScore * ind.weight, 1)
+    }))
+    .sort((a, b) => b.impact - a.impact);
+
+  const totalScore =
+    latestScore ??
+    clampScore(
+      finalIndicators
+        .filter((i) => i.weight > 0)
+        .reduce((acc, ind) => acc + ind.subScore * ind.weight, 0)
+    );
+
+  const termInverted = latestTermRatio !== null && latestTermRatio >= 1.0;
 
   // Latest real observation date across daily indicators
-  const dataAsOf = normalizedIndicators
+  const dataAsOf = finalIndicators
     .filter((i) => i.frequency === 'Daily')
     .map((i) => i.asOf)
     .sort()
-    .pop() ?? normalizedIndicators[0].asOf;
+    .pop() ?? finalIndicators[0].asOf;
 
-  const liveCount = normalizedIndicators.filter((i) => i.status === 'live').length;
-  const autoSummary = buildAutoSummary(totalScore, normalizedIndicators);
+  const liveCount = finalIndicators.filter((i) => i.status === 'live').length;
+  const autoSummary = buildAutoSummary(totalScore, termInverted);
 
   return {
     totalScore,
+    termInverted,
+    termRatio: latestTermRatio,
+    spxRsi14: latestRsi14,
     scoreDelta1w,
     scoreDelta1m,
     lastUpdated: new Date().toISOString(),
     dataAsOf,
     liveCount,
-    totalCount: normalizedIndicators.length,
+    totalCount: finalIndicators.length,
     fallbackNotice: fallbackNotes.length > 0 ? fallbackNotes.join(' ') : null,
     autoSummary,
     methodologyVersion: METHODOLOGY_VERSION,
-    indicators: normalizedIndicators,
+    indicators: finalIndicators,
     contributions,
     history,
     dailyHistory,

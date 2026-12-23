@@ -38,18 +38,11 @@ const DeltaBadge: React.FC<{ label: string; value: number | null | undefined; pt
   if (value === null || value === undefined) return null;
   const isUp = value > 0;
   const isDown = value < 0;
-  const colorClass = isUp
-    ? 'text-rose-400 bg-rose-500/10 border-rose-500/20'
-    : isDown
-      ? 'text-emerald-400 bg-emerald-500/10 border-emerald-500/20'
-      : 'text-slate-400 bg-slate-800/70 border-slate-700/60';
   const Icon = isUp ? ArrowUpRight : isDown ? ArrowDownRight : Minus;
 
   return (
-    <span
-      className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-medium mono ${colorClass}`}
-    >
-      <Icon className="w-3 h-3" />
+    <span className="inline-flex items-center gap-1 rounded-full border border-slate-700/70 bg-slate-900/75 px-2.5 py-0.5 text-[11px] font-medium mono text-slate-200">
+      <Icon className="w-3 h-3 text-slate-400" />
       <span>
         {value > 0 ? `+${value}` : value} {ptsLabel}
       </span>
@@ -76,11 +69,11 @@ const RiskGauge: React.FC<RiskGaugeProps> = ({ score, delta1w, delta1m, lang }) 
         >
           <defs>
             <linearGradient id="riskActiveGradient" x1="0%" y1="0%" x2="100%" y2="0%">
-              <stop offset="0%" stopColor="#22c55e" />
-              <stop offset="28%" stopColor="#84cc16" />
-              <stop offset="52%" stopColor="#eab308" />
-              <stop offset="76%" stopColor="#f97316" />
-              <stop offset="100%" stopColor="#ef4444" />
+              <stop offset="0%" stopColor="#ef4444" />
+              <stop offset="28%" stopColor="#f59e0b" />
+              <stop offset="55%" stopColor="#38bdf8" />
+              <stop offset="76%" stopColor="#10b981" />
+              <stop offset="100%" stopColor="#22c55e" />
             </linearGradient>
             <filter id="arcGlow" x="-20%" y="-20%" width="140%" height="140%">
               <feGaussianBlur stdDeviation="3.5" result="blur" />
@@ -245,10 +238,10 @@ const RiskGauge: React.FC<RiskGaugeProps> = ({ score, delta1w, delta1m, lang }) 
             textAnchor="middle"
             dominantBaseline="auto"
             fill="#94a3b8"
-            fontSize="11"
+            fontSize="10"
             fontWeight="600"
             fontFamily={lang === 'zh' ? 'Inter, sans-serif' : 'JetBrains Mono, monospace'}
-            style={{ letterSpacing: lang === 'zh' ? '0.08em' : '0.18em' }}
+            style={{ letterSpacing: lang === 'zh' ? '0.06em' : '0.11em' }}
           >
             {t.outOf100}
           </text>

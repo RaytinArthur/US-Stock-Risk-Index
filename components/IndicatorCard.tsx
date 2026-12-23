@@ -12,7 +12,7 @@ import { Indicator } from '../types';
 import {
   PLAIN_INDICATOR_COPY,
   formatIndicatorValue,
-  getRiskThreshold
+  getIndicatorTone
 } from '../constants';
 import {
   Lang,
@@ -52,8 +52,8 @@ const MiniTooltip: React.FC<MiniTooltipProps> = ({ active, payload, unit, decima
 };
 
 const IndicatorCard: React.FC<IndicatorCardProps> = ({ indicator, compact = true, lang }) => {
-  const threshold = getRiskThreshold(indicator.subScore);
-  const color = threshold.color;
+  const tone = getIndicatorTone(indicator.subScore);
+  const color = tone.color;
   const isMonthly = indicator.frequency === 'Monthly';
   const fallback = PLAIN_INDICATOR_COPY[indicator.id] ?? {
     title: indicator.name,
@@ -80,9 +80,9 @@ const IndicatorCard: React.FC<IndicatorCardProps> = ({ indicator, compact = true
         <span
           className="shrink-0 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border whitespace-nowrap"
           style={{
-            backgroundColor: threshold.softBg,
+            backgroundColor: tone.softBg,
             color,
-            borderColor: threshold.border
+            borderColor: tone.border
           }}
         >
           {statusLabel}
@@ -157,7 +157,9 @@ const IndicatorCard: React.FC<IndicatorCardProps> = ({ indicator, compact = true
       {!compact && (
         <div className="flex items-center justify-between gap-2 mt-3 pt-3 border-t border-slate-800/70 text-[11px] text-slate-500">
           <span className="mono whitespace-nowrap shrink-0">
-            {t.scoreLabel} {indicator.subScore} · {Math.round(indicator.weight * 100)}%
+            {indicator.weight > 0
+              ? `${t.scoreLabel} ${indicator.subScore} · ${Math.round(indicator.weight * 100)}%`
+              : `${t.contextOnly} · ${indicator.subScore}/100`}
           </span>
           <a
             href={indicator.sourceUrl}

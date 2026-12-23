@@ -105,7 +105,7 @@ const App: React.FC = () => {
   );
 
   const localizedSummary = useMemo(
-    () => (data ? buildLocalizedSummary(data.totalScore, data.indicators, lang) : ''),
+    () => (data ? buildLocalizedSummary(data.totalScore, Boolean(data.termInverted), lang) : ''),
     [data, lang]
   );
 
@@ -251,52 +251,78 @@ const App: React.FC = () => {
               />
             </div>
 
-            <div className="lg:col-span-7 space-y-6">
+            <div className="lg:col-span-7 space-y-5">
               <div>
                 <h2 className="text-2xl sm:text-3xl font-bold text-white tracking-tight">
                   {t.pulseTitle}
                 </h2>
-                <p className="text-[15px] text-slate-300 leading-relaxed mt-3 max-w-xl">
+                <p className="text-[15px] text-slate-300 leading-relaxed mt-2.5 max-w-xl">
                   {localizedSummary}
                 </p>
               </div>
 
-              {/* Simple 3-Step Reading Guide */}
+              {data.termInverted && (
+                <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-3.5 py-2.5 flex items-start gap-2 text-xs text-amber-200">
+                  <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+                  <span>{t.termWarning}</span>
+                </div>
+              )}
+
+              {/* Normalized 5-Zone Scale Guide (grouped cleanly into 4 intuitive cards) */}
               <div>
                 <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-2.5">
                   {t.howToRead}
                 </div>
-                <div className="grid sm:grid-cols-3 gap-3">
-                  {ACTION_ZONES.map((zone) => {
-                    const isActive = zone.id === currentZone.id;
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                  {[
+                    ACTION_ZONES[0],
+                    ACTION_ZONES[1],
+                    ACTION_ZONES[2],
+                    currentZone.id === 'pullback' ? ACTION_ZONES[3] : ACTION_ZONES[4]
+                  ].map((zone, idx) => {
+                    const isDipCard = idx === 3;
+                    const isActive = isDipCard
+                      ? currentZone.id === 'pullback' || currentZone.id === 'panic'
+                      : zone.id === currentZone.id;
                     const zCopy = getZoneCopy(zone.id, lang);
+                    const displayRange = isDipCard ? '70+ / 80+' : zone.range;
+                    const displayTitle = isDipCard
+                      ? lang === 'zh'
+                        ? '分批抄底'
+                        : 'Dip-Buy Zone'
+                      : zCopy.label;
+                    const displayHint = isDipCard
+                      ? lang === 'zh'
+                        ? '70+ 试探 · 80+ 重仓黄金坑'
+                        : '70+ scale in · 80+ prime buy'
+                      : zCopy.hint;
                     return (
                       <div
                         key={zone.id}
-                        className="rounded-xl p-3.5 border transition-all"
+                        className="rounded-xl p-3 border transition-all"
                         style={{
                           backgroundColor: isActive ? zone.softBg : 'rgba(15, 23, 42, 0.48)',
                           borderColor: isActive ? zone.border : 'rgba(51, 65, 85, 0.45)'
                         }}
                       >
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-sm font-bold mono" style={{ color: zone.color }}>
-                            {zone.range}
+                        <div className="flex items-center justify-between gap-1">
+                          <span className="text-xs font-bold mono" style={{ color: zone.color }}>
+                            {displayRange}
                           </span>
                           {isActive && (
                             <span
-                              className="text-[10px] font-bold uppercase tracking-wider"
+                              className="text-[9px] font-bold uppercase tracking-wider shrink-0"
                               style={{ color: zone.color }}
                             >
                               {t.now}
                             </span>
                           )}
                         </div>
-                        <div className="text-xs font-semibold text-white mt-1">
-                          {zCopy.label}
+                        <div className="text-xs font-semibold text-white mt-1 truncate">
+                          {displayTitle}
                         </div>
                         <div className="text-[11px] text-slate-400 mt-1 leading-snug">
-                          {zCopy.hint}
+                          {displayHint}
                         </div>
                       </div>
                     );
@@ -306,7 +332,7 @@ const App: React.FC = () => {
 
               {/* One clean S&P 500 reference line */}
               {spx && (
-                <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-slate-400 pt-1">
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-slate-400 pt-0.5">
                   <span>
                     {t.sp500}{' '}
                     <strong className="mono text-white ml-1">
@@ -327,6 +353,9 @@ const App: React.FC = () => {
                     <span className="mono text-slate-400">
                       {spx.drawdown52wPct.toFixed(1)}% {t.from1yHigh}
                     </span>
+                  )}
+                  {data.spxRsi14 !== null && data.spxRsi14 !== undefined && (
+                    <span className="mono text-slate-500">RSI {data.spxRsi14.toFixed(0)}</span>
                   )}
                 </div>
               )}
@@ -387,7 +416,7 @@ const App: React.FC = () => {
                   <h3 className="text-sm font-semibold text-slate-300">
                     {t.supportingIndicators}
                   </h3>
-                  <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                  <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
                     {extraIndicators.map((ind) => (
                       <IndicatorCard key={ind.id} indicator={ind} compact={false} lang={lang} />
                     ))}
