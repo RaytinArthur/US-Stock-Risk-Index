@@ -75,11 +75,11 @@ const App: React.FC = () => {
     document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
   }, [lang]);
 
-  const loadData = useCallback(async () => {
+  const loadData = useCallback(async (forceRefresh = false) => {
     setIsRefreshing(true);
     setErrorMessage(null);
     try {
-      const result = await fetchRealMarketData();
+      const result = await fetchRealMarketData(forceRefresh);
       setData(result.data);
     } catch (error) {
       console.error('Failed to fetch market risk data:', error);
@@ -91,7 +91,7 @@ const App: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    loadData();
+    loadData(false);
   }, [loadData]);
 
   const currentThreshold = useMemo(
@@ -136,7 +136,7 @@ const App: React.FC = () => {
           </p>
           <button
             type="button"
-            onClick={loadData}
+            onClick={() => loadData(true)}
             className="inline-flex items-center gap-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white px-4 py-2.5 text-sm font-semibold transition-colors cursor-pointer"
           >
             <RefreshCw className={`w-4 h-4 ${isRefreshing ? 'animate-spin' : ''}`} />
@@ -169,18 +169,24 @@ const App: React.FC = () => {
                   : 'bg-amber-500/10 border-amber-500/25 text-amber-300'
               }`}
             >
-              <span
-                className={`h-1.5 w-1.5 rounded-full ${
-                  allPrimaryLive ? 'bg-emerald-400' : 'bg-amber-400'
-                }`}
-              />
-              {t.live}
+              <span className="relative flex h-1.5 w-1.5">
+                {data.isIntraday && data.marketOpen && (
+                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
+                )}
+                <span
+                  className={`relative inline-flex rounded-full h-1.5 w-1.5 ${
+                    allPrimaryLive ? 'bg-emerald-400' : 'bg-amber-400'
+                  }`}
+                />
+              </span>
+              {data.isIntraday && data.marketOpen ? t.liveIntraday : t.live}
             </span>
           </div>
 
           <div className="flex items-center gap-2.5 sm:gap-3 shrink-0">
             <span className="hidden md:inline text-xs text-slate-400 mono">
               {formatDateByLang(data.dataAsOf, lang)}
+              {data.isIntraday && data.marketOpen ? ` · ${t.todayTag}` : ''}
             </span>
 
             {/* Language Toggle */}
@@ -215,7 +221,7 @@ const App: React.FC = () => {
 
             <button
               type="button"
-              onClick={loadData}
+              onClick={() => loadData(true)}
               disabled={isRefreshing}
               className="inline-flex items-center gap-1.5 rounded-xl bg-slate-800/80 hover:bg-slate-700/80 text-slate-100 border border-slate-700/80 px-3 py-1.5 text-xs font-semibold transition-all disabled:opacity-50 cursor-pointer"
             >
@@ -440,11 +446,13 @@ const App: React.FC = () => {
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   {data.sources.map((source, idx) => {
                     const freqLabel =
-                      source.frequency === 'Daily'
-                        ? t.daily
-                        : source.frequency === 'Monthly'
-                          ? t.monthly
-                          : source.frequency;
+                      source.frequency === 'Intraday'
+                        ? t.intraday
+                        : source.frequency === 'Daily'
+                          ? t.daily
+                          : source.frequency === 'Monthly'
+                            ? t.monthly
+                            : source.frequency;
                     return (
                       <a
                         key={`${source.uri}-${idx}`}

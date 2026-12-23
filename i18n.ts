@@ -340,6 +340,9 @@ export const UI_TEXT = {
   en: {
     appTitle: 'US Stock Risk Index',
     live: 'Live',
+    liveIntraday: 'Live Intraday',
+    todayTag: 'Intraday',
+    intraday: 'Intraday',
     refresh: 'Refresh',
     loading: 'Loading live market data...',
     unavailableTitle: 'Live Data Unavailable',
@@ -422,6 +425,9 @@ export const UI_TEXT = {
   zh: {
     appTitle: '美股风险指数',
     live: '实时',
+    liveIntraday: '盘中实时',
+    todayTag: '盘中',
+    intraday: '盘中实时',
     refresh: '刷新',
     loading: '正在加载实时市场数据...',
     unavailableTitle: '暂无法获取实时数据',

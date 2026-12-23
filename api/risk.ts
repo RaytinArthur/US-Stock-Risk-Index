@@ -22,6 +22,14 @@ const CBOE_URLS = {
   spx: 'https://cdn.cboe.com/api/global/us_indices/daily_prices/SPX_History.csv'
 };
 
+const CNBC_INTRADAY_URL =
+  'https://quote.cnbc.com/quote-html-webservice/restQuote/symbolType/symbol?symbols=.SPX|.VIX|.VIX3M&requestMethod=itv&noform=1&partnerId=2&fund=1&exthrs=1&output=json&events=1';
+const CBOE_DELAYED_QUOTE_URLS = {
+  spx: 'https://cdn.cboe.com/api/global/delayed_quotes/quotes/_SPX.json',
+  vix: 'https://cdn.cboe.com/api/global/delayed_quotes/quotes/_VIX.json',
+  vix3m: 'https://cdn.cboe.com/api/global/delayed_quotes/quotes/_VIX3M.json'
+};
+
 const OFR_FSI_URL = 'https://www.financialresearch.gov/financial-stress-index/data/fsi.csv';
 const OFR_HOME_URL = 'https://www.financialresearch.gov/financial-stress-index/';
 const SHILLER_CSV_URL = 'https://raw.githubusercontent.com/datasets/s-and-p-500/main/data/data.csv';
@@ -41,9 +49,17 @@ const getFredApiKey = () => process.env.FRED_API_KEY || process.env.VITE_FRED_AP
 
 // --- Utilities ---
 
-const fetchText = async (url: string, timeoutMs = 8500): Promise<string> => {
+const fetchText = async (
+  url: string,
+  timeoutMs = 8500,
+  extraHeaders?: Record<string, string>
+): Promise<string> => {
   const response = await fetch(url, {
-    headers: { 'User-Agent': FETCH_USER_AGENT, Accept: 'text/csv,application/json,text/plain,*/*' },
+    headers: {
+      'User-Agent': FETCH_USER_AGENT,
+      Accept: 'text/csv,application/json,text/plain,*/*',
+      ...extraHeaders
+    },
     signal: AbortSignal.timeout(timeoutMs)
   });
   if (!response.ok) {
@@ -379,6 +395,181 @@ const ANCHORS = {
 };
 
 // --- Individual Real Data Loaders ---
+
+interface IntradaySnapshot {
+  date: string;
+  timestamp: string | null;
+  provider: string;
+  uri: string;
+  marketOpen: boolean;
+  spx: number | null;
+  vix: number | null;
+  vix3m: number | null;
+}
+
+const parseQuoteNum = (raw: unknown): number | null => {
+  if (typeof raw === 'number') return Number.isFinite(raw) && raw > 0 ? raw : null;
+  if (typeof raw !== 'string') return null;
+  const cleaned = raw.replace(/,/g, '').trim();
+  const n = Number(cleaned);
+  return Number.isFinite(n) && n > 0 ? n : null;
+};
+
+const extractIsoDate = (raw: unknown): string | null => {
+  if (typeof raw !== 'string') return null;
+  const match = raw.match(/\d{4}-\d{2}-\d{2}/);
+  return match ? match[0] : null;
+};
+
+const loadCnbcIntraday = async (): Promise<IntradaySnapshot | null> => {
+  try {
+    const text = await fetchText(CNBC_INTRADAY_URL, 4500);
+    const json = JSON.parse(text) as {
+      FormattedQuoteResult?: {
+        FormattedQuote?: {
+          symbol?: string;
+          last?: string;
+          last_time?: string;
+          curmktstatus?: string;
+        }[];
+      };
+    };
+    const quotes = json.FormattedQuoteResult?.FormattedQuote ?? [];
+    let spx: number | null = null;
+    let vix: number | null = null;
+    let vix3m: number | null = null;
+    let latestDate: string | null = null;
+    let latestTime: string | null = null;
+    let marketOpen = false;
+
+    for (const q of quotes) {
+      const val = parseQuoteNum(q.last);
+      const d = extractIsoDate(q.last_time);
+      if (d && (!latestDate || d > latestDate)) latestDate = d;
+      if (q.last_time && (!latestTime || q.last_time > latestTime)) latestTime = q.last_time;
+      if (q.curmktstatus === 'REG_MKT') marketOpen = true;
+      if (q.symbol === '.SPX') spx = val;
+      else if (q.symbol === '.VIX') vix = val;
+      else if (q.symbol === '.VIX3M') vix3m = val;
+    }
+
+    if (!latestDate || (spx === null && vix === null)) return null;
+    return {
+      date: latestDate,
+      timestamp: latestTime,
+      provider: 'CNBC Real-Time Quotes',
+      uri: 'https://www.cnbc.com/quotes/.SPX',
+      marketOpen,
+      spx,
+      vix,
+      vix3m
+    };
+  } catch {
+    return null;
+  }
+};
+
+const loadCboeDelayedIntraday = async (): Promise<IntradaySnapshot | null> => {
+  try {
+    const headers = { Referer: 'https://www.cboe.com/' };
+    const [spxRes, vixRes, vix3mRes] = await Promise.allSettled([
+      fetchText(CBOE_DELAYED_QUOTE_URLS.spx, 4500, headers),
+      fetchText(CBOE_DELAYED_QUOTE_URLS.vix, 4500, headers),
+      fetchText(CBOE_DELAYED_QUOTE_URLS.vix3m, 4500, headers)
+    ]);
+
+    const parseOne = (res: PromiseSettledResult<string>) => {
+      if (res.status !== 'fulfilled') return null;
+      try {
+        const json = JSON.parse(res.value) as {
+          timestamp?: string;
+          data?: { current_price?: number; last_trade_time?: string };
+        };
+        const price = parseQuoteNum(json.data?.current_price);
+        const date = extractIsoDate(json.data?.last_trade_time);
+        const tradeTime = json.data?.last_trade_time ?? json.timestamp ?? null;
+        return price !== null && date ? { price, date, tradeTime } : null;
+      } catch {
+        return null;
+      }
+    };
+
+    const spxQ = parseOne(spxRes);
+    const vixQ = parseOne(vixRes);
+    const vix3mQ = parseOne(vix3mRes);
+    const dates = [spxQ?.date, vixQ?.date, vix3mQ?.date].filter((d): d is string => Boolean(d)).sort();
+    if (dates.length === 0) return null;
+
+    const latestDate = dates[dates.length - 1];
+    const latestTime = spxQ?.tradeTime ?? vixQ?.tradeTime ?? vix3mQ?.tradeTime ?? null;
+    // Detect regular US equity session (Mon–Fri 09:30–16:00 America/New_York)
+    let marketOpen = false;
+    try {
+      const etParts = new Intl.DateTimeFormat('en-US', {
+        timeZone: 'America/New_York',
+        weekday: 'short',
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: false
+      }).formatToParts(new Date());
+      const wd = etParts.find((p) => p.type === 'weekday')?.value ?? '';
+      const hh = Number(etParts.find((p) => p.type === 'hour')?.value ?? '0');
+      const mm = Number(etParts.find((p) => p.type === 'minute')?.value ?? '0');
+      const mins = hh * 60 + mm;
+      marketOpen = !['Sat', 'Sun'].includes(wd) && mins >= 570 && mins < 960;
+    } catch {
+      marketOpen = false;
+    }
+
+    return {
+      date: latestDate,
+      timestamp: latestTime,
+      provider: 'Cboe Delayed Quotes (15m)',
+      uri: 'https://www.cboe.com/tradable_products/vix/',
+      marketOpen,
+      spx: spxQ?.price ?? null,
+      vix: vixQ?.price ?? null,
+      vix3m: vix3mQ?.price ?? null
+    };
+  } catch {
+    return null;
+  }
+};
+
+const loadLiveIntradaySnapshot = async (): Promise<IntradaySnapshot | null> => {
+  const cnbc = await loadCnbcIntraday();
+  if (cnbc && cnbc.spx !== null && cnbc.vix !== null && cnbc.vix3m !== null) {
+    return cnbc;
+  }
+  const cboe = await loadCboeDelayedIntraday();
+  if (!cnbc) return cboe;
+  if (!cboe) return cnbc;
+  return {
+    ...cnbc,
+    spx: cnbc.spx ?? cboe.spx,
+    vix: cnbc.vix ?? cboe.vix,
+    vix3m: cnbc.vix3m ?? cboe.vix3m
+  };
+};
+
+const upsertIntradayPoint = (
+  series: DataPoint[],
+  date: string,
+  value: number | null,
+  allowSameDayUpdate: boolean
+): boolean => {
+  if (value === null || series.length === 0) return false;
+  const last = series[series.length - 1];
+  if (date > last.date) {
+    series.push({ date, value: roundTo(value, 2) });
+    return true;
+  }
+  if (date === last.date && allowSameDayUpdate) {
+    series[series.length - 1] = { date, value: roundTo(value, 2) };
+    return true;
+  }
+  return false;
+};
 
 const loadCboeSeries = async (url: string, valueColumns: string[]): Promise<DataPoint[]> => {
   const csv = await fetchText(url);
@@ -889,7 +1080,8 @@ export const fetchRiskData = async (): Promise<RiskData> => {
     nyFedRes,
     fredHyRes,
     fredT10y2yRes,
-    fredReal10yRes
+    fredReal10yRes,
+    intradayRes
   ] = await Promise.allSettled([
     loadCboeSeries(CBOE_URLS.vix, ['CLOSE', 'VIX']),
     loadCboeSeries(CBOE_URLS.vix3m, ['CLOSE', 'VIX3M']),
@@ -902,7 +1094,8 @@ export const fetchRiskData = async (): Promise<RiskData> => {
     loadNyFedRates(),
     loadFredSeries('BAMLH0A0HYM2', 760),
     loadFredSeries('T10Y2Y', 520),
-    loadFredSeries('DFII10', 520)
+    loadFredSeries('DFII10', 520),
+    loadLiveIntradaySnapshot()
   ]);
 
   const vixSeries = vixRes.status === 'fulfilled' ? vixRes.value : [];
@@ -918,6 +1111,30 @@ export const fetchRiskData = async (): Promise<RiskData> => {
   const fredHy = fredHyRes.status === 'fulfilled' ? fredHyRes.value : null;
   const fredT10y2y = fredT10y2yRes.status === 'fulfilled' ? fredT10y2yRes.value : null;
   const fredReal10y = fredReal10yRes.status === 'fulfilled' ? fredReal10yRes.value : null;
+  const intraday = intradayRes.status === 'fulfilled' ? intradayRes.value : null;
+
+  // Merge today's live intraday/delayed quotes into SPX, VIX, and VIX3M so the index reflects TODAY
+  let isIntraday = false;
+  let marketOpen = false;
+  let intradayTimestamp: string | null = null;
+  let intradayProvider: string | null = null;
+
+  if (intraday) {
+    const latestCsvDate = spxSeries[spxSeries.length - 1]?.date ?? '';
+    const isNewerThanCsv = intraday.date > latestCsvDate;
+    const allowUpdate = isNewerThanCsv || intraday.marketOpen;
+
+    const uSpx = upsertIntradayPoint(spxSeries, intraday.date, intraday.spx, allowUpdate);
+    const uVix = upsertIntradayPoint(vixSeries, intraday.date, intraday.vix, allowUpdate);
+    const uVix3m = upsertIntradayPoint(vix3mSeries, intraday.date, intraday.vix3m, allowUpdate);
+
+    if (uSpx || uVix || uVix3m) {
+      isIntraday = isNewerThanCsv || intraday.marketOpen;
+      marketOpen = intraday.marketOpen;
+      intradayTimestamp = intraday.timestamp;
+      intradayProvider = intraday.provider;
+    }
+  }
 
   const indicators: Indicator[] = [];
   const sources: GroundingSource[] = [];
@@ -1338,6 +1555,17 @@ export const fetchRiskData = async (): Promise<RiskData> => {
     });
   }
 
+  if (intraday && isIntraday) {
+    sources.unshift({
+      title: 'Live Intraday Quotes (.SPX, .VIX, .VIX3M)',
+      provider: intraday.provider,
+      uri: intraday.uri,
+      asOf: intraday.date,
+      frequency: 'Intraday',
+      status: 'live'
+    });
+  }
+
   // Record SPX & NY Fed sources for full transparency
   if (spxSeries.length > 0) {
     sources.push({
@@ -1567,6 +1795,10 @@ export const fetchRiskData = async (): Promise<RiskData> => {
     termInverted,
     termRatio: latestTermRatio,
     spxRsi14: latestRsi14,
+    isIntraday,
+    marketOpen,
+    intradayTimestamp,
+    intradayProvider,
     scoreDelta1w,
     scoreDelta1m,
     lastUpdated: new Date().toISOString(),
@@ -1595,7 +1827,7 @@ interface VercelLikeResponse {
 export default async function handler(_req: unknown, res: VercelLikeResponse) {
   try {
     const payload = await fetchRiskData();
-    res.setHeader('Cache-Control', 's-maxage=900, stale-while-revalidate=3600');
+    res.setHeader('Cache-Control', 's-maxage=60, stale-while-revalidate=300');
     res.status(200).json(payload);
   } catch (error) {
     console.error('Risk API failed:', error);

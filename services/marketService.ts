@@ -1,6 +1,6 @@
 import { RiskData } from '../types';
 
-const RISK_CACHE_KEY = 'us-stock-risk-index:v5:last-live-snapshot';
+const RISK_CACHE_KEY = 'us-stock-risk-index:v6:last-live-snapshot';
 
 const loadCachedRiskData = (): RiskData | null => {
   try {
@@ -27,10 +27,12 @@ export interface MarketFetchResult {
   isStaleCache: boolean;
 }
 
-export const fetchRealMarketData = async (): Promise<MarketFetchResult> => {
+export const fetchRealMarketData = async (forceRefresh = false): Promise<MarketFetchResult> => {
   try {
-    const response = await fetch('/api/risk', {
-      headers: { Accept: 'application/json' }
+    const url = forceRefresh ? `/api/risk?refresh=1&t=${Date.now()}` : '/api/risk';
+    const response = await fetch(url, {
+      headers: { Accept: 'application/json' },
+      cache: forceRefresh ? 'no-store' : 'default'
     });
     if (!response.ok) {
       throw new Error(`API returned HTTP ${response.status}`);

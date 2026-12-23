@@ -140,6 +140,10 @@ export interface RiskData {
   termInverted: boolean;
   termRatio: number | null;
   spxRsi14: number | null;
+  isIntraday: boolean;
+  marketOpen: boolean;
+  intradayTimestamp: string | null;
+  intradayProvider: string | null;
   scoreDelta1w: number | null;
   scoreDelta1m: number | null;
   lastUpdated: string;

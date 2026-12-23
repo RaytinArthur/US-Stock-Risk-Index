@@ -15,7 +15,7 @@ const localRiskApiPlugin = (): Plugin => {
         const now = Date.now();
         res.setHeader('Content-Type', 'application/json; charset=utf-8');
 
-        if (!forceRefresh && cachedPayload && now - cachedAt < 5 * 60 * 1000) {
+        if (!forceRefresh && cachedPayload && now - cachedAt < 30 * 1000) {
           res.statusCode = 200;
           res.end(JSON.stringify(cachedPayload));
           return;
