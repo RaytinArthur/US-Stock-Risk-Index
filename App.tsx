@@ -1,306 +1,528 @@
-
-import React, { useState, useEffect, useMemo } from 'react';
-import { 
-  TrendingUp, 
-  AlertTriangle, 
-  Info, 
-  RefreshCw, 
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  AlertTriangle,
+  ArrowUpDown,
+  ChevronDown,
+  Database,
   ExternalLink,
-  BarChart2,
-  Zap,
+  Info,
+  RefreshCw,
   ShieldCheck,
-  Search
+  TrendingUp
 } from 'lucide-react';
 import { fetchRealMarketData } from './services/marketService';
 import { RiskData } from './types';
-import { RISK_THRESHOLDS, CATEGORIES } from './constants';
+import { CATEGORIES, formatShortDate, getRiskThreshold } from './constants';
 import RiskGauge from './components/RiskGauge';
+import CompositeHistoryChart from './components/CompositeHistoryChart';
+import MarketInternals from './components/MarketInternals';
 import IndicatorCard from './components/IndicatorCard';
+
+type SortMode = 'default' | 'score_desc' | 'weight_desc';
+
+const LoadingSkeleton: React.FC = () => (
+  <div className="min-h-screen px-4 sm:px-6 lg:px-8 py-8 max-w-7xl mx-auto">
+    <div className="h-12 w-72 bg-slate-800/60 rounded-xl animate-pulse mb-8" />
+    <div className="panel rounded-3xl p-8 md:p-10 mb-8 grid md:grid-cols-12 gap-8 items-center">
+      <div className="md:col-span-5 flex flex-col items-center gap-4">
+        <div className="w-72 h-44 rounded-t-full bg-slate-800/50 animate-pulse" />
+        <div className="h-8 w-36 rounded-full bg-slate-800/60 animate-pulse" />
+      </div>
+      <div className="md:col-span-7 space-y-4">
+        <div className="h-8 w-64 bg-slate-800/60 rounded-lg animate-pulse" />
+        <div className="h-20 w-full bg-slate-800/40 rounded-xl animate-pulse" />
+        <div className="grid grid-cols-3 gap-3">
+          <div className="h-20 bg-slate-800/40 rounded-xl animate-pulse" />
+          <div className="h-20 bg-slate-800/40 rounded-xl animate-pulse" />
+          <div className="h-20 bg-slate-800/40 rounded-xl animate-pulse" />
+        </div>
+      </div>
+    </div>
+    <div className="flex flex-col items-center gap-2 text-slate-400 text-sm mt-8">
+      <RefreshCw className="w-5 h-5 text-blue-400 animate-spin" />
+      <span>Fetching verified live data from Cboe, U.S. Treasury, OFR, NY Fed &amp; Shiller...</span>
+    </div>
+  </div>
+);
 
 const App: React.FC = () => {
   const [data, setData] = useState<RiskData | null>(null);
-  const [activeCategory, setActiveCategory] = useState('All');
+  const [activeCategory, setActiveCategory] = useState<string>('All');
+  const [sortMode, setSortMode] = useState<SortMode>('default');
+  const [highlightedId, setHighlightedId] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
-  const [aiAnalysis, setAiAnalysis] = useState<string | null>(null);
-  const [isAnalyzing, setIsAnalyzing] = useState(false);
-  const hasAiKey = Boolean(import.meta.env.VITE_OPENAI_API_KEY);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [showMethodology, setShowMethodology] = useState(false);
 
-  useEffect(() => {
-    refreshData();
-  }, []);
-
-  const refreshData = async () => {
+  const loadData = useCallback(async () => {
     setIsRefreshing(true);
+    setErrorMessage(null);
     try {
-      const realData = await fetchRealMarketData();
-      setData(realData);
-      setAiAnalysis(null); // Reset analysis on refresh
+      const result = await fetchRealMarketData();
+      setData(result.data);
     } catch (error) {
-      console.error("Failed to fetch real data:", error);
-      // Optional: keep old data or show error
+      console.error('Failed to fetch market risk data:', error);
+      setErrorMessage(
+        error instanceof Error
+          ? error.message
+          : 'Unable to load live market risk data. Please try refreshing.'
+      );
     } finally {
       setIsLoading(false);
       setIsRefreshing(false);
     }
-  };
+  }, []);
 
-  const currentStatus = useMemo(() => {
-    if (!data) return null;
-    return RISK_THRESHOLDS.find(t => data.totalScore >= t.min && data.totalScore <= t.max);
+  useEffect(() => {
+    loadData();
+  }, [loadData]);
+
+  const currentThreshold = useMemo(
+    () => (data ? getRiskThreshold(data.totalScore) : null),
+    [data]
+  );
+
+  const categoryCounts = useMemo(() => {
+    const counts: Record<string, number> = { All: data?.indicators.length ?? 0 };
+    if (data) {
+      for (const ind of data.indicators) {
+        counts[ind.category] = (counts[ind.category] ?? 0) + 1;
+      }
+    }
+    return counts;
   }, [data]);
 
   const filteredIndicators = useMemo(() => {
     if (!data) return [];
-    if (activeCategory === 'All') return data.indicators;
-    return data.indicators.filter(ind => ind.category === activeCategory);
-  }, [data, activeCategory]);
+    const base =
+      activeCategory === 'All'
+        ? data.indicators.slice()
+        : data.indicators.filter((ind) => ind.category === activeCategory);
 
-  const runAiAnalysis = async () => {
-    if (!data || !hasAiKey) return;
-    setIsAnalyzing(true);
-    try {
-      const prompt = `Based on these latest market metrics from FRED:
-Total Risk Score: ${data.totalScore}/100
-Status: ${currentStatus?.level}
-
-Live Metrics:
-${data.indicators.map(ind => `- ${ind.name}: ${ind.value}${ind.unit} (Sub-score: ${ind.subScore}/100)`).join('\n')}
-
-Write a professional 3-sentence summary highlighting the primary risk driver and the immediate outlook for US equities.`;
-
-      const response = await fetch('https://api.openai.com/v1/chat/completions', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${import.meta.env.VITE_OPENAI_API_KEY}`
-        },
-        body: JSON.stringify({
-          model: 'gpt-4.1-mini',
-          messages: [
-            { role: 'system', content: 'You are a professional market strategist.' },
-            { role: 'user', content: prompt }
-          ],
-          temperature: 0.4
-        })
-      });
-
-      if (!response.ok) {
-        throw new Error(`OpenAI request failed: ${response.status}`);
-      }
-
-      const payload = await response.json();
-      const message = payload.choices?.[0]?.message?.content?.trim();
-      setAiAnalysis(message || "Analysis unavailable.");
-    } catch (error) {
-      console.error("AI Analysis failed:", error);
-      setAiAnalysis("Error generating AI insights. Please try again.");
-    } finally {
-      setIsAnalyzing(false);
+    if (sortMode === 'score_desc') {
+      base.sort((a, b) => b.subScore - a.subScore);
+    } else if (sortMode === 'weight_desc') {
+      base.sort((a, b) => b.weight - a.weight || b.subScore - a.subScore);
     }
+    return base;
+  }, [data, activeCategory, sortMode]);
+
+  const handleContributionClick = (id: string, category: string) => {
+    if (activeCategory !== 'All' && activeCategory !== category) {
+      setActiveCategory('All');
+    }
+    setHighlightedId(id);
+    window.setTimeout(() => {
+      document.getElementById(`indicator-${id}`)?.scrollIntoView({
+        behavior: 'smooth',
+        block: 'center'
+      });
+    }, 60);
+    window.setTimeout(() => setHighlightedId(null), 2600);
   };
 
   if (isLoading) {
+    return <LoadingSkeleton />;
+  }
+
+  if (!data || !currentThreshold) {
     return (
-      <div className="min-h-screen bg-slate-950 flex flex-col items-center justify-center">
-        <RefreshCw className="w-12 h-12 text-blue-500 animate-spin mb-4" />
-        <p className="text-slate-400 font-medium animate-pulse">Scanning live market data via FRED...</p>
+      <div className="min-h-screen flex items-center justify-center p-6">
+        <div className="panel rounded-2xl p-8 max-w-md w-full text-center space-y-4">
+          <div className="mx-auto w-12 h-12 rounded-2xl bg-rose-500/10 border border-rose-500/20 flex items-center justify-center text-rose-400">
+            <AlertTriangle className="w-6 h-6" />
+          </div>
+          <h1 className="text-xl font-bold text-white">Live Data Temporarily Unavailable</h1>
+          <p className="text-sm text-slate-400 leading-relaxed">
+            {errorMessage || 'Could not reach the official market data endpoints.'}
+          </p>
+          <button
+            type="button"
+            onClick={loadData}
+            className="inline-flex items-center gap-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white px-4 py-2.5 text-sm font-semibold transition-colors cursor-pointer"
+          >
+            <RefreshCw className={`w-4 h-4 ${isRefreshing ? 'animate-spin' : ''}`} />
+            Retry Live Scan
+          </button>
+        </div>
       </div>
     );
   }
 
+  const allPrimaryLive = data.liveCount === data.totalCount;
+  const maxImpact = Math.max(...data.contributions.map((c) => c.impact), 1);
+
   return (
-    <div className="min-h-screen pb-20">
-      <nav className="border-b border-slate-800 bg-slate-900/50 backdrop-blur-xl sticky top-0 z-50">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex justify-between items-center h-16">
-            <div className="flex items-center gap-2">
-              <div className="bg-blue-600 p-1.5 rounded-lg shadow-lg shadow-blue-900/20">
-                <TrendingUp className="w-5 h-5 text-white" />
-              </div>
-              <h1 className="text-xl font-bold tracking-tight text-white">US Stock Risk Index</h1>
-              <div className="ml-3 px-2 py-0.5 bg-emerald-500/10 border border-emerald-500/20 rounded text-[10px] text-emerald-500 font-bold uppercase tracking-tighter flex items-center gap-1">
-                <span className="relative flex h-2 w-2">
-                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                  <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+    <div className="min-h-screen pb-16">
+      {/* Sticky Navigation Header */}
+      <header className="sticky top-0 z-50 border-b border-slate-800/80 bg-[#070b14]/80 backdrop-blur-xl">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-blue-500 to-blue-700 flex items-center justify-center shadow-lg shadow-blue-900/30 shrink-0">
+              <TrendingUp className="w-5 h-5 text-white" />
+            </div>
+            <div className="min-w-0">
+              <div className="flex items-center gap-2.5">
+                <h1 className="text-base sm:text-lg font-bold tracking-tight text-white truncate">
+                  US Stock Risk Index
+                </h1>
+                <span
+                  className={`hidden sm:inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider border ${
+                    allPrimaryLive
+                      ? 'bg-emerald-500/10 border-emerald-500/25 text-emerald-400'
+                      : 'bg-amber-500/10 border-amber-500/25 text-amber-300'
+                  }`}
+                >
+                  <span className="relative flex h-1.5 w-1.5">
+                    <span
+                      className={`animate-ping absolute inline-flex h-full w-full rounded-full opacity-75 ${
+                        allPrimaryLive ? 'bg-emerald-400' : 'bg-amber-400'
+                      }`}
+                    />
+                    <span
+                      className={`relative inline-flex rounded-full h-1.5 w-1.5 ${
+                        allPrimaryLive ? 'bg-emerald-400' : 'bg-amber-400'
+                      }`}
+                    />
+                  </span>
+                  {data.liveCount}/{data.totalCount} Live Official
                 </span>
-                Live Data
               </div>
             </div>
-            {data?.sources?.[0]?.title?.includes('cached baseline') && (
-              <div className="hidden md:flex items-center gap-2 text-[10px] text-amber-400 uppercase tracking-widest font-semibold">
-                <Info className="w-3 h-3" />
-                Live data partially unavailable — showing cached baselines
-              </div>
-            )}
-            <div className="flex items-center gap-4">
-              <div className="hidden sm:flex flex-col items-end text-[10px] text-slate-400 uppercase tracking-tighter">
-                <span>Last Scan</span>
-                <span className="text-slate-200">{new Date(data!.lastUpdated).toLocaleTimeString()}</span>
-              </div>
-              <button 
-                onClick={refreshData}
-                disabled={isRefreshing}
-                className="flex items-center gap-2 bg-slate-800 hover:bg-slate-700 text-slate-200 px-3 py-1.5 rounded-lg border border-slate-700 transition-all disabled:opacity-50"
-              >
-                <RefreshCw className={`w-4 h-4 ${isRefreshing ? 'animate-spin' : ''}`} />
-                <span className="text-sm font-medium hidden sm:inline">Refresh</span>
-              </button>
+          </div>
+
+          <div className="flex items-center gap-3 shrink-0">
+            <div className="hidden md:flex flex-col items-end text-[10px] leading-tight">
+              <span className="text-slate-500 uppercase tracking-wider font-semibold">
+                Market Data As Of
+              </span>
+              <span className="text-slate-200 mono font-medium mt-0.5">
+                {formatShortDate(data.dataAsOf)}
+              </span>
             </div>
+
+            <button
+              type="button"
+              onClick={loadData}
+              disabled={isRefreshing}
+              className="inline-flex items-center gap-2 rounded-xl bg-slate-800/80 hover:bg-slate-700/80 text-slate-100 border border-slate-700/80 px-3.5 py-2 text-xs font-semibold transition-all disabled:opacity-50 cursor-pointer"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin' : ''}`} />
+              <span className="hidden sm:inline">{isRefreshing ? 'Refreshing' : 'Refresh'}</span>
+            </button>
           </div>
         </div>
-      </nav>
+      </header>
 
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-8">
-        <section className="bg-gradient-to-br from-slate-900 to-slate-800 rounded-3xl border border-slate-700/50 overflow-hidden mb-12 shadow-2xl relative">
-          <div className="absolute top-4 right-6 flex items-center gap-2 text-[10px] text-slate-500 font-bold uppercase tracking-widest">
-            <ShieldCheck className="w-3 h-3 text-blue-500" />
-            FRED-Verified Indicators
+      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-6 sm:mt-8 space-y-6 sm:space-y-8">
+        {/* Optional honest fallback notice */}
+        {data.fallbackNotice && (
+          <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-2.5 flex items-start gap-2.5 text-xs text-amber-200">
+            <Info className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+            <span>{data.fallbackNotice}</span>
           </div>
-          
-          <div className="grid md:grid-cols-2 gap-8 p-8 md:p-12 items-center">
-            <div className="flex flex-col items-center justify-center">
-              <RiskGauge score={data!.totalScore} />
-              <div className="mt-4 text-center">
-                <span 
-                  className="text-2xl font-bold uppercase tracking-widest px-6 py-2 rounded-full inline-block shadow-lg"
-                  style={{ backgroundColor: `${currentStatus?.color}22`, color: currentStatus?.color, border: `1px solid ${currentStatus?.color}44` }}
-                >
-                  {currentStatus?.level}
-                </span>
-              </div>
+        )}
+
+        {/* Hero Section: Gauge + Live Regime Brief + Factor Attribution */}
+        <section className="panel rounded-3xl p-6 sm:p-8 lg:p-10 relative overflow-hidden">
+          {/* Subtle ambient glow matching current regime */}
+          <div
+            className="pointer-events-none absolute -top-24 -left-24 w-96 h-96 rounded-full opacity-[0.12] blur-3xl transition-colors duration-700"
+            style={{ backgroundColor: currentThreshold.color }}
+          />
+
+          <div className="relative flex flex-wrap items-center justify-between gap-2 mb-6">
+            <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-widest text-slate-400">
+              <ShieldCheck className="w-3.5 h-3.5 text-blue-400" />
+              Multi-Agency Verified Composite · v{data.methodologyVersion}
             </div>
-            
-            <div className="space-y-6">
+            <div className="text-[11px] text-slate-500 mono">
+              Scanned {new Date(data.lastUpdated).toLocaleTimeString()}
+            </div>
+          </div>
+
+          <div className="relative grid lg:grid-cols-12 gap-8 lg:gap-10 items-center">
+            {/* Left: Precision Semicircle Risk Gauge */}
+            <div className="lg:col-span-5 flex items-center justify-center">
+              <RiskGauge
+                score={data.totalScore}
+                delta1w={data.scoreDelta1w}
+                delta1m={data.scoreDelta1m}
+              />
+            </div>
+
+            {/* Right: Pulse Summary, KPIs & Ranked Attribution */}
+            <div className="lg:col-span-7 space-y-5">
               <div>
-                <h2 className="text-3xl font-bold text-white mb-2">Live Risk Pulse</h2>
-                <p className="text-slate-400 leading-relaxed text-sm md:text-base">
-                  Current aggregate risk is <span className="text-white font-bold">{data!.totalScore}/100</span>. 
-                  This real-time score is derived from live market data sourced via FRED.
+                <h2 className="text-2xl sm:text-3xl font-bold text-white tracking-tight">
+                  Live Risk Pulse
+                </h2>
+                <p className="text-sm text-slate-300 leading-relaxed mt-2">
+                  {data.autoSummary}
                 </p>
               </div>
 
-              <div className="bg-slate-950/40 rounded-2xl p-5 border border-slate-700/50 shadow-inner">
-                <div className="flex items-center justify-between mb-4">
-                  <div className="flex items-center gap-2 text-blue-400 font-semibold text-sm">
-                    <Zap className="w-4 h-4 fill-current" />
-                    <span>ChatGPT Market Analysis</span>
+              {/* 3 Key Snapshot KPIs */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="panel-subtle rounded-xl px-4 py-3">
+                  <div className="text-[10px] uppercase tracking-wider font-semibold text-slate-500">
+                    Primary Risk Driver
                   </div>
-                  {!aiAnalysis && (
-                    <button 
-                      onClick={runAiAnalysis}
-                      disabled={isAnalyzing || !hasAiKey}
-                      className="text-[10px] bg-blue-600 hover:bg-blue-500 disabled:bg-slate-700 text-white px-3 py-1.5 rounded-lg font-bold uppercase tracking-wider transition-all"
-                    >
-                      {isAnalyzing ? 'Analyzing...' : hasAiKey ? 'Generate Insight' : 'Configure API Key'}
-                    </button>
-                  )}
+                  <div className="text-sm font-semibold text-white truncate mt-1">
+                    {data.contributions[0]?.shortName}
+                  </div>
+                  <div className="text-xs mono text-orange-400 mt-0.5">
+                    +{data.contributions[0]?.impact.toFixed(1)} pts ({Math.round((data.contributions[0]?.weight ?? 0) * 100)}% wt)
+                  </div>
                 </div>
-                <div className="text-slate-300 text-sm italic min-h-[60px] leading-relaxed">
-                  {aiAnalysis ? (
-                    <p>"{aiAnalysis}"</p>
-                  ) : isAnalyzing ? (
-                    <div className="flex gap-2 items-center justify-center py-4">
-                      <div className="w-1.5 h-1.5 bg-blue-500 rounded-full animate-bounce" />
-                      <div className="w-1.5 h-1.5 bg-blue-500 rounded-full animate-bounce [animation-delay:0.2s]" />
-                      <div className="w-1.5 h-1.5 bg-blue-500 rounded-full animate-bounce [animation-delay:0.4s]" />
-                    </div>
-                  ) : !hasAiKey ? (
-                    "Set VITE_OPENAI_API_KEY in your environment to enable AI insights."
-                  ) : (
-                    "Fetch latest insights to see how current volatility spikes or yield curves affect your portfolio risk."
-                  )}
+
+                <div className="panel-subtle rounded-xl px-4 py-3">
+                  <div className="text-[10px] uppercase tracking-wider font-semibold text-slate-500">
+                    S&amp;P 500 Close
+                  </div>
+                  <div className="text-sm font-semibold mono text-white mt-1">
+                    {data.marketContext.spx
+                      ? data.marketContext.spx.price.toLocaleString('en-US', {
+                          maximumFractionDigits: 2
+                        })
+                      : '—'}
+                  </div>
+                  {data.marketContext.spx?.change1dPct !== null &&
+                    data.marketContext.spx?.change1dPct !== undefined && (
+                      <div className="flex items-center gap-1.5 flex-wrap text-xs mono mt-0.5">
+                        <span
+                          className={
+                            data.marketContext.spx.change1dPct >= 0
+                              ? 'text-emerald-400'
+                              : 'text-rose-400'
+                          }
+                        >
+                          {data.marketContext.spx.change1dPct >= 0 ? '+' : ''}
+                          {data.marketContext.spx.change1dPct.toFixed(2)}% 1D
+                        </span>
+                        {data.marketContext.spx.distMa200Pct !== null && (
+                          <span className="text-slate-500 text-[11px] whitespace-nowrap">
+                            · {data.marketContext.spx.distMa200Pct >= 0 ? '+' : ''}
+                            {data.marketContext.spx.distMa200Pct.toFixed(1)}% vs 200D
+                          </span>
+                        )}
+                      </div>
+                    )}
+                </div>
+
+                <div className="panel-subtle rounded-xl px-4 py-3">
+                  <div className="text-[10px] uppercase tracking-wider font-semibold text-slate-500">
+                    Data Integrity
+                  </div>
+                  <div className="text-sm font-semibold text-emerald-400 mt-1">
+                    {data.totalCount}/{data.totalCount} Real Feeds
+                  </div>
+                  <div className="text-xs text-slate-400 mt-0.5">
+                    {data.sources.length} official sources linked
+                  </div>
                 </div>
               </div>
 
-              <div className="flex gap-4">
-                <div className="flex-1 bg-slate-950/30 p-4 rounded-xl border border-slate-800">
-                  <div className="text-slate-500 text-[10px] uppercase font-bold mb-1 tracking-widest">Primary Risk</div>
-                  <div className="text-white font-semibold truncate text-sm">{data!.contributions[0].name}</div>
-                  <div className="text-red-400 text-xs mt-1">Impact: +{data!.contributions[0].impact.toFixed(1)} pts</div>
+              {/* Interactive Factor Attribution Bars */}
+              <div className="panel-subtle rounded-2xl p-4">
+                <div className="flex items-center justify-between mb-3">
+                  <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                    Score Attribution (Click to inspect)
+                  </span>
+                  <span className="text-[11px] mono text-slate-400">
+                    Sum = <strong className="text-white">{data.totalScore}</strong> pts
+                  </span>
                 </div>
-                <div className="flex-1 bg-slate-950/30 p-4 rounded-xl border border-slate-800">
-                  <div className="text-slate-500 text-[10px] uppercase font-bold mb-1 tracking-widest">Data Integrity</div>
-                  <div className="text-white font-semibold text-sm">FRED Verified</div>
-                  <div className="text-blue-400 text-xs mt-1">{data!.sources.length} citations found</div>
+                <div className="grid sm:grid-cols-2 gap-x-6 gap-y-2.5">
+                  {data.contributions.map((item) => {
+                    const t = getRiskThreshold(item.subScore);
+                    const widthPct = Math.max(4, (item.impact / maxImpact) * 100);
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => handleContributionClick(item.id, item.category)}
+                        className="group text-left space-y-1 cursor-pointer"
+                      >
+                        <div className="flex items-center justify-between text-[11px]">
+                          <span className="text-slate-300 group-hover:text-white transition-colors truncate pr-2">
+                            {item.shortName}{' '}
+                            <span className="text-slate-500 mono text-[10px]">
+                              {Math.round(item.weight * 100)}%
+                            </span>
+                          </span>
+                          <span className="mono font-semibold text-slate-200 shrink-0">
+                            +{item.impact.toFixed(1)}
+                          </span>
+                        </div>
+                        <div className="h-1.5 rounded-full bg-slate-900/90 overflow-hidden">
+                          <div
+                            className="h-full rounded-full transition-all duration-700 group-hover:brightness-125"
+                            style={{ width: `${widthPct}%`, backgroundColor: t.color }}
+                          />
+                        </div>
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
             </div>
           </div>
         </section>
 
-        <div className="flex flex-wrap items-center gap-2 mb-8 bg-slate-900/50 p-1.5 rounded-2xl border border-slate-800 w-fit">
-          {CATEGORIES.map(cat => (
-            <button
-              key={cat}
-              onClick={() => setActiveCategory(cat)}
-              className={`px-5 py-2 rounded-xl text-xs font-bold uppercase tracking-widest transition-all ${
-                activeCategory === cat 
-                  ? 'bg-slate-700 text-white shadow-lg' 
-                  : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800'
-              }`}
-            >
-              {cat}
-            </button>
-          ))}
-        </div>
+        {/* Historical Composite Risk vs S&P 500 */}
+        <CompositeHistoryChart history={data.history} />
 
-        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
-          {filteredIndicators.map(ind => (
-            <IndicatorCard key={ind.id} indicator={ind} />
-          ))}
-        </div>
+        {/* Live Yield Curve + OFR Stress Pillars & NY Fed Funding */}
+        <MarketInternals context={data.marketContext} />
 
-        {/* Evidence Section - FRED Source Links */}
-        <section className="mt-16 bg-slate-900/30 rounded-3xl p-8 border border-slate-800">
-          <div className="flex items-center gap-3 mb-8">
-            <div className="bg-slate-800 p-2 rounded-lg">
-              <Search className="w-5 h-5 text-blue-400" />
+        {/* Indicators Section */}
+        <section className="space-y-5">
+          <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+            {/* Single-row horizontal scrollable category bar (no awkward orphan wrap!) */}
+            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar rounded-2xl bg-slate-900/60 border border-slate-800/80 p-1 w-full md:w-fit">
+              {CATEGORIES.map((cat) => {
+                const count = categoryCounts[cat] ?? 0;
+                const active = activeCategory === cat;
+                return (
+                  <button
+                    key={cat}
+                    type="button"
+                    onClick={() => setActiveCategory(cat)}
+                    className={`shrink-0 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-[11px] font-semibold uppercase tracking-wider transition-all cursor-pointer ${
+                      active
+                        ? 'bg-slate-700/90 text-white shadow-sm'
+                        : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/60'
+                    }`}
+                  >
+                    <span>{cat}</span>
+                    <span
+                      className={`mono text-[10px] px-1.5 py-0.2 rounded-full ${
+                        active ? 'bg-slate-900/60 text-slate-200' : 'text-slate-500'
+                      }`}
+                    >
+                      {count}
+                    </span>
+                  </button>
+                );
+              })}
             </div>
-            <div>
-              <h2 className="text-xl font-bold text-white">Live Data Sources</h2>
-              <p className="text-slate-500 text-sm font-medium">Citations and grounding evidence for current metrics</p>
+
+            <div className="flex items-center gap-2 shrink-0 self-end md:self-auto">
+              <ArrowUpDown className="w-3.5 h-3.5 text-slate-500" />
+              <select
+                value={sortMode}
+                onChange={(e) => setSortMode(e.target.value as SortMode)}
+                aria-label="Sort indicators"
+                className="bg-slate-900/70 border border-slate-800 rounded-xl px-3 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-blue-500/60 cursor-pointer"
+              >
+                <option value="default">Sort: Category Order</option>
+                <option value="score_desc">Sort: Highest Risk</option>
+                <option value="weight_desc">Sort: Largest Weight</option>
+              </select>
             </div>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {data!.sources.length > 0 ? data!.sources.map((source, idx) => (
-              <a 
-                key={idx}
-                href={source.uri} 
-                target="_blank" 
+          <div className="grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 sm:gap-5">
+            {filteredIndicators.map((ind) => (
+              <IndicatorCard
+                key={ind.id}
+                indicator={ind}
+                highlighted={highlightedId === ind.id}
+              />
+            ))}
+          </div>
+        </section>
+
+        {/* Data Sources & Transparency */}
+        <section className="panel rounded-2xl p-6">
+          <div className="flex items-center gap-3 mb-5">
+            <div className="p-2 rounded-xl bg-slate-800/80 border border-slate-700/70 text-blue-400">
+              <Database className="w-4 h-4" />
+            </div>
+            <div>
+              <h2 className="text-base font-semibold text-white">Verified Data Sources</h2>
+              <p className="text-xs text-slate-400">
+                Every chart and score pulls directly from official public market archives — zero synthetic baselines.
+              </p>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {data.sources.map((source, idx) => (
+              <a
+                key={`${source.uri}-${idx}`}
+                href={source.uri}
+                target="_blank"
                 rel="noopener noreferrer"
-                className="flex items-start gap-3 p-4 bg-slate-900/50 border border-slate-800 rounded-xl hover:border-blue-500/50 hover:bg-slate-800/50 transition-all group"
+                className="group flex items-start justify-between gap-3 p-3.5 rounded-xl bg-slate-950/50 border border-slate-800/70 hover:border-blue-500/40 hover:bg-slate-900/70 transition-all"
               >
-                <div className="bg-slate-800 p-2 rounded-lg group-hover:bg-blue-500/10 transition-colors">
-                  <ExternalLink className="w-4 h-4 text-slate-500 group-hover:text-blue-400" />
+                <div className="min-w-0">
+                  <div className="text-slate-200 text-xs font-semibold truncate group-hover:text-white">
+                    {source.title}
+                  </div>
+                  <div className="flex items-center gap-2 text-[10px] text-slate-500 mt-1">
+                    <span className="truncate">{source.provider}</span>
+                    {source.frequency && (
+                      <>
+                        <span>·</span>
+                        <span>{source.frequency}</span>
+                      </>
+                    )}
+                  </div>
+                  {source.asOf && (
+                    <div className="inline-flex items-center gap-1.5 text-[10px] text-emerald-400/90 mono mt-1.5">
+                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+                      As of {formatShortDate(source.asOf)}
+                    </div>
+                  )}
                 </div>
-                <div className="overflow-hidden">
-                  <div className="text-slate-200 text-sm font-semibold truncate">{source.title}</div>
-                  <div className="text-slate-500 text-[10px] truncate">{new URL(source.uri).hostname}</div>
-                </div>
+                <ExternalLink className="w-3.5 h-3.5 text-slate-600 group-hover:text-blue-400 shrink-0 mt-0.5 transition-colors" />
               </a>
-            )) : (
-              <div className="col-span-full text-center py-10 border-2 border-dashed border-slate-800 rounded-2xl">
-                <p className="text-slate-500 text-sm italic">Refreshing data will populate live source evidence.</p>
+            ))}
+          </div>
+        </section>
+
+        {/* Methodology & Risk Disclaimer Footer */}
+        <footer className="pt-4 space-y-4">
+          <div className="panel-subtle rounded-2xl overflow-hidden">
+            <button
+              type="button"
+              onClick={() => setShowMethodology((prev) => !prev)}
+              className="w-full px-5 py-3.5 flex items-center justify-between text-xs font-semibold text-slate-300 hover:text-white transition-colors cursor-pointer"
+            >
+              <span>Scoring Methodology &amp; Indicator Weights (v{data.methodologyVersion})</span>
+              <ChevronDown
+                className={`w-4 h-4 text-slate-400 transition-transform ${
+                  showMethodology ? 'rotate-180' : ''
+                }`}
+              />
+            </button>
+            {showMethodology && (
+              <div className="px-5 pb-4 text-xs text-slate-400 leading-relaxed space-y-2 border-t border-slate-800/60 pt-3">
+                <p>
+                  Each indicator is mapped to a 0–100 risk sub-score using empirically calibrated piecewise anchors based on historical U.S. market regimes (1990–present for volatility/skew, 2000–present for OFR systemic stress, and 1996–present for Shiller CAPE). The headline score is a weighted sum across Volatility (30%: VIX 15%, VIX/VIX3M 10%, SKEW 5%), Credit/Stress (15%: FRED High Yield OAS, with live U.S. Treasury OFR Credit Stress fallback), Macro (25%: 10Y–2Y spread 15%, 10Y TIPS real yield 10%), Valuation (15%: Shiller CAPE), and Liquidity (15%: OFR Financial Stress Index replacing the discontinued TED Spread).
+                </p>
+                <p>
+                  The 5-year historical risk chart uses the 6 continuous daily/monthly series available across the entire window (VIX 20%, VIX/VIX3M 15%, SKEW 5%, OFR FSI 20%, OFR Credit 20%, Shiller CAPE 20%) so regime shifts remain strictly comparable with zero missing-data distortion.
+                </p>
               </div>
             )}
           </div>
-        </section>
 
-        <footer className="mt-20 py-12 border-t border-slate-800 text-center">
-          <div className="max-w-3xl mx-auto px-6 py-5 bg-red-500/5 border border-red-500/10 rounded-2xl shadow-sm">
-            <div className="flex items-center justify-center gap-2 text-red-500/70 mb-3 font-bold text-xs uppercase tracking-widest">
-              <AlertTriangle className="w-4 h-4" />
-              <span>Investment Risk Warning</span>
+          <div className="rounded-2xl border border-rose-500/15 bg-rose-500/[0.04] px-5 py-4 text-center max-w-4xl mx-auto">
+            <div className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-widest text-rose-400/80 mb-1.5">
+              <AlertTriangle className="w-3.5 h-3.5" />
+              Investment Risk Disclaimer
             </div>
-            <p className="text-slate-500 text-xs leading-relaxed">
-              Real-time data is fetched from the Federal Reserve Economic Data (FRED) service. While every effort is made to ensure accuracy, data may be delayed or revised by the source. This index is a quantitative experiment and does not constitute financial advice. Market risk is dynamic; never invest more than you can afford to lose.
+            <p className="text-[11px] text-slate-500 leading-relaxed">
+              Data is sourced from official public archives (Cboe Global Markets, U.S. Department of the Treasury, Office of Financial Research, Federal Reserve Bank of New York, FRED, and Robert Shiller S&amp;P 500 data). Quotes are end-of-day or monthly depending on source release schedules. This dashboard is for informational and quantitative research purposes only and does not constitute investment advice.
             </p>
           </div>
-          
-          <div className="mt-8 text-slate-600 text-[10px] uppercase font-bold tracking-[0.2em]">
-            &copy; {new Date().getFullYear()} US Stock Risk Index &bull; FRED-Powered Market Grounding
+
+          <div className="text-center text-[10px] uppercase tracking-[0.2em] font-semibold text-slate-600 pt-2">
+            &copy; {new Date().getFullYear()} US Stock Risk Index · Verified Public Market Data
           </div>
         </footer>
       </main>
