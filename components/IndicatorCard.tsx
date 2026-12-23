@@ -11,17 +11,22 @@ import { ExternalLink } from 'lucide-react';
 import { Indicator } from '../types';
 import {
   PLAIN_INDICATOR_COPY,
-  formatAxisDate,
-  formatCompactDate,
   formatIndicatorValue,
-  formatShortDate,
-  getRiskThreshold,
-  getSimpleStatusLabel
+  getRiskThreshold
 } from '../constants';
+import {
+  Lang,
+  UI_TEXT,
+  formatAxisDateByLang,
+  formatDateByLang,
+  getIndicatorCopy,
+  getSimpleStatusLabel
+} from '../i18n';
 
 interface IndicatorCardProps {
   indicator: Indicator;
   compact?: boolean;
+  lang: Lang;
 }
 
 interface MiniTooltipProps {
@@ -30,14 +35,15 @@ interface MiniTooltipProps {
   unit: string;
   decimals: number;
   signed?: boolean;
+  lang: Lang;
 }
 
-const MiniTooltip: React.FC<MiniTooltipProps> = ({ active, payload, unit, decimals, signed }) => {
+const MiniTooltip: React.FC<MiniTooltipProps> = ({ active, payload, unit, decimals, signed, lang }) => {
   if (!active || !payload?.length || !payload[0].payload) return null;
   const pt = payload[0].payload;
   return (
     <div className="rounded-lg border border-slate-700/80 bg-slate-950/95 px-2.5 py-1.5 shadow-xl text-[11px]">
-      <div className="text-slate-400">{formatShortDate(pt.date)}</div>
+      <div className="text-slate-400">{formatDateByLang(pt.date, lang)}</div>
       <div className="font-bold mono text-white mt-0.5">
         {formatIndicatorValue(pt.value, unit, decimals, signed)}
       </div>
@@ -45,16 +51,18 @@ const MiniTooltip: React.FC<MiniTooltipProps> = ({ active, payload, unit, decima
   );
 };
 
-const IndicatorCard: React.FC<IndicatorCardProps> = ({ indicator, compact = true }) => {
+const IndicatorCard: React.FC<IndicatorCardProps> = ({ indicator, compact = true, lang }) => {
   const threshold = getRiskThreshold(indicator.subScore);
   const color = threshold.color;
   const isMonthly = indicator.frequency === 'Monthly';
-  const copy = PLAIN_INDICATOR_COPY[indicator.id] ?? {
+  const fallback = PLAIN_INDICATOR_COPY[indicator.id] ?? {
     title: indicator.name,
     subtitle: indicator.category,
     oneLiner: indicator.description
   };
-  const statusLabel = getSimpleStatusLabel(indicator.subScore, indicator.id);
+  const copy = getIndicatorCopy(indicator.id, lang, fallback);
+  const statusLabel = getSimpleStatusLabel(indicator.subScore, lang, indicator.id);
+  const t = UI_TEXT[lang];
 
   return (
     <article
@@ -70,7 +78,7 @@ const IndicatorCard: React.FC<IndicatorCardProps> = ({ indicator, compact = true
           <p className="text-[11px] text-slate-500 mt-0.5 truncate">{copy.subtitle}</p>
         </div>
         <span
-          className="shrink-0 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border"
+          className="shrink-0 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border whitespace-nowrap"
           style={{
             backgroundColor: threshold.softBg,
             color,
@@ -92,7 +100,7 @@ const IndicatorCard: React.FC<IndicatorCardProps> = ({ indicator, compact = true
           )}
         </span>
         <span className="text-[11px] text-slate-500 mono shrink-0">
-          {formatCompactDate(indicator.asOf)}
+          {formatDateByLang(indicator.asOf, lang, true)}
         </span>
       </div>
 
@@ -113,7 +121,7 @@ const IndicatorCard: React.FC<IndicatorCardProps> = ({ indicator, compact = true
               tickLine={false}
               minTickGap={40}
               interval="preserveStartEnd"
-              tickFormatter={(v) => formatAxisDate(String(v), isMonthly)}
+              tickFormatter={(v) => formatAxisDateByLang(String(v), lang, isMonthly)}
               tick={{ fill: '#64748b', fontSize: 10 }}
             />
             <Tooltip
@@ -122,6 +130,7 @@ const IndicatorCard: React.FC<IndicatorCardProps> = ({ indicator, compact = true
                   unit={indicator.unit}
                   decimals={indicator.decimals}
                   signed={indicator.signed}
+                  lang={lang}
                 />
               }
             />
@@ -139,7 +148,7 @@ const IndicatorCard: React.FC<IndicatorCardProps> = ({ indicator, compact = true
         </ResponsiveContainer>
       </div>
 
-      {/* Single plain-English sentence */}
+      {/* Single plain sentence */}
       <p className="text-xs text-slate-400 leading-relaxed flex-1">
         {copy.oneLiner}
       </p>
@@ -148,7 +157,7 @@ const IndicatorCard: React.FC<IndicatorCardProps> = ({ indicator, compact = true
       {!compact && (
         <div className="flex items-center justify-between gap-2 mt-3 pt-3 border-t border-slate-800/70 text-[11px] text-slate-500">
           <span className="mono whitespace-nowrap shrink-0">
-            Score {indicator.subScore} · {Math.round(indicator.weight * 100)}%
+            {t.scoreLabel} {indicator.subScore} · {Math.round(indicator.weight * 100)}%
           </span>
           <a
             href={indicator.sourceUrl}
@@ -156,7 +165,9 @@ const IndicatorCard: React.FC<IndicatorCardProps> = ({ indicator, compact = true
             rel="noopener noreferrer"
             className="inline-flex items-center gap-1 text-slate-400 hover:text-blue-400 transition-colors min-w-0"
           >
-            <span className="truncate">{indicator.sourceName.replace(' Global Markets', '').replace(' / ICE BofA', '')}</span>
+            <span className="truncate">
+              {indicator.sourceName.replace(' Global Markets', '').replace(' / ICE BofA', '')}
+            </span>
             <ExternalLink className="w-2.5 h-2.5 shrink-0" />
           </a>
         </div>

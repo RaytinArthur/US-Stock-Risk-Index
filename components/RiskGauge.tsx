@@ -1,11 +1,13 @@
 import React from 'react';
 import { ArrowDownRight, ArrowUpRight, Minus } from 'lucide-react';
 import { RISK_THRESHOLDS, getRiskThreshold } from '../constants';
+import { Lang, UI_TEXT, getRiskLevelLabel } from '../i18n';
 
 interface RiskGaugeProps {
   score: number;
   delta1w?: number | null;
   delta1m?: number | null;
+  lang: Lang;
 }
 
 const CX = 160;
@@ -28,9 +30,10 @@ const describeArc = (startScore: number, endScore: number, radius: number) => {
   return `M ${start.x.toFixed(2)} ${start.y.toFixed(2)} A ${radius} ${radius} 0 0 1 ${end.x.toFixed(2)} ${end.y.toFixed(2)}`;
 };
 
-const DeltaBadge: React.FC<{ label: string; value: number | null | undefined }> = ({
+const DeltaBadge: React.FC<{ label: string; value: number | null | undefined; ptsLabel: string }> = ({
   label,
-  value
+  value,
+  ptsLabel
 }) => {
   if (value === null || value === undefined) return null;
   const isUp = value > 0;
@@ -48,17 +51,19 @@ const DeltaBadge: React.FC<{ label: string; value: number | null | undefined }> 
     >
       <Icon className="w-3 h-3" />
       <span>
-        {value > 0 ? `+${value}` : value} pts
+        {value > 0 ? `+${value}` : value} {ptsLabel}
       </span>
       <span className="text-slate-400 font-sans ml-0.5">{label}</span>
     </span>
   );
 };
 
-const RiskGauge: React.FC<RiskGaugeProps> = ({ score, delta1w, delta1m }) => {
+const RiskGauge: React.FC<RiskGaugeProps> = ({ score, delta1w, delta1m, lang }) => {
   const clampedScore = Math.max(0, Math.min(100, Math.round(score)));
   const threshold = getRiskThreshold(clampedScore);
   const needleRotation = -90 + (clampedScore / 100) * 180;
+  const t = UI_TEXT[lang];
+  const levelLabel = getRiskLevelLabel(threshold.level, lang);
 
   return (
     <div className="flex flex-col items-center w-full">
@@ -242,10 +247,10 @@ const RiskGauge: React.FC<RiskGaugeProps> = ({ score, delta1w, delta1m }) => {
             fill="#94a3b8"
             fontSize="11"
             fontWeight="600"
-            fontFamily="JetBrains Mono, monospace"
-            style={{ letterSpacing: '0.18em' }}
+            fontFamily={lang === 'zh' ? 'Inter, sans-serif' : 'JetBrains Mono, monospace'}
+            style={{ letterSpacing: lang === 'zh' ? '0.08em' : '0.18em' }}
           >
-            OUT OF 100
+            {t.outOf100}
           </text>
         </svg>
       </div>
@@ -264,13 +269,13 @@ const RiskGauge: React.FC<RiskGaugeProps> = ({ score, delta1w, delta1m }) => {
             className="w-2 h-2 rounded-full"
             style={{ backgroundColor: threshold.color, boxShadow: `0 0 8px ${threshold.color}` }}
           />
-          {threshold.level}
+          {levelLabel}
         </span>
 
         {(delta1w !== null && delta1w !== undefined) || (delta1m !== null && delta1m !== undefined) ? (
           <div className="flex flex-wrap items-center justify-center gap-2">
-            <DeltaBadge label="1W" value={delta1w} />
-            <DeltaBadge label="1M" value={delta1m} />
+            <DeltaBadge label={t.delta1w} value={delta1w} ptsLabel={t.pts} />
+            <DeltaBadge label={t.delta1m} value={delta1m} ptsLabel={t.pts} />
           </div>
         ) : null}
       </div>

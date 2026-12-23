@@ -567,60 +567,76 @@ const buildCompositeHistory = (
   capeSeries: DataPoint[]
 ): {
   sampled: CompositePoint[];
+  dailyRecent: CompositePoint[];
   delta1w: number | null;
   delta1m: number | null;
   zoneStats: ZoneStat[];
 } => {
   if (ofrRows.length === 0 || vixSeries.length === 0) {
-    return { sampled: [], delta1w: null, delta1m: null, zoneStats: [] };
+    return { sampled: [], dailyRecent: [], delta1w: null, delta1m: null, zoneStats: [] };
   }
 
   const vixMap = new Map(vixSeries.map((p) => [p.date, p.value]));
   const vix3mMap = new Map(vix3mSeries.map((p) => [p.date, p.value]));
   const skewMap = new Map(skewSeries.map((p) => [p.date, p.value]));
   const spxMap = new Map(spxSeries.map((p) => [p.date, p.value]));
+  const ofrMap = new Map(ofrRows.map((r) => [r.date, r]));
 
-  // Look back to 2010 for empirical zone forward-return stats, display trailing 5Y in chart
-  const latestDateStr = ofrRows[ofrRows.length - 1].date;
+  // Union of OFR & Cboe trading dates so the series reaches the latest official market close
+  // (e.g. when Cboe VIX/SPX is already updated ahead of OFR FSI by 1–2 business days).
+  const dateSet = new Set<string>();
+  for (const r of ofrRows) if (r.date >= ZONE_STATS_START) dateSet.add(r.date);
+  for (const p of vixSeries) if (p.date >= ZONE_STATS_START) dateSet.add(p.date);
+  const allDates = Array.from(dateSet).sort();
+
+  const latestDateStr = allDates[allDates.length - 1] ?? ofrRows[ofrRows.length - 1].date;
   const chartCutoff = new Date(`${latestDateStr}T00:00:00Z`);
   chartCutoff.setUTCFullYear(chartCutoff.getUTCFullYear() - 5);
   chartCutoff.setUTCDate(chartCutoff.getUTCDate() - 40);
   const chartCutoffStr = chartCutoff.toISOString().slice(0, 10);
+
+  // Exact trailing 1Y+ buffer for daily 3M & 1Y views
+  const dailyCutoff = new Date(`${latestDateStr}T00:00:00Z`);
+  dailyCutoff.setUTCFullYear(dailyCutoff.getUTCFullYear() - 1);
+  dailyCutoff.setUTCDate(dailyCutoff.getUTCDate() - 15);
+  const dailyCutoffStr = dailyCutoff.toISOString().slice(0, 10);
 
   let capeIdx = 0;
   let lastVix: number | null = null;
   let lastVix3m: number | null = null;
   let lastSkew: number | null = null;
   let lastSpx: number | null = null;
+  let lastOfr: OfrRow | null = null;
 
   // Prime last known values before 2010
   for (const p of vixSeries) if (p.date < ZONE_STATS_START) lastVix = p.value;
   for (const p of vix3mSeries) if (p.date < ZONE_STATS_START) lastVix3m = p.value;
   for (const p of skewSeries) if (p.date < ZONE_STATS_START) lastSkew = p.value;
   for (const p of spxSeries) if (p.date < ZONE_STATS_START) lastSpx = p.value;
+  for (const r of ofrRows) if (r.date < ZONE_STATS_START) lastOfr = r;
 
   const fullDaily: CompositePoint[] = [];
 
-  for (const row of ofrRows) {
-    if (row.date < ZONE_STATS_START) continue;
-    if (vixMap.has(row.date)) lastVix = vixMap.get(row.date)!;
-    if (vix3mMap.has(row.date)) lastVix3m = vix3mMap.get(row.date)!;
-    if (skewMap.has(row.date)) lastSkew = skewMap.get(row.date)!;
-    if (spxMap.has(row.date)) lastSpx = spxMap.get(row.date)!;
+  for (const date of allDates) {
+    if (vixMap.has(date)) lastVix = vixMap.get(date)!;
+    if (vix3mMap.has(date)) lastVix3m = vix3mMap.get(date)!;
+    if (skewMap.has(date)) lastSkew = skewMap.get(date)!;
+    if (spxMap.has(date)) lastSpx = spxMap.get(date)!;
+    if (ofrMap.has(date)) lastOfr = ofrMap.get(date)!;
 
-    while (capeIdx + 1 < capeSeries.length && capeSeries[capeIdx + 1].date <= row.date) {
+    while (capeIdx + 1 < capeSeries.length && capeSeries[capeIdx + 1].date <= date) {
       capeIdx += 1;
     }
     const capeVal = capeSeries[capeIdx]?.value ?? null;
 
-    if (lastVix === null || lastVix3m === null || lastVix3m === 0) continue;
+    if (lastVix === null || lastVix3m === null || lastVix3m === 0 || lastOfr === null) continue;
 
     const termRatio = lastVix / lastVix3m;
     const sVix = piecewiseScore(lastVix, ANCHORS.vix);
     const sTerm = piecewiseScore(termRatio, ANCHORS.vixTerm);
     const sSkew = lastSkew !== null ? piecewiseScore(lastSkew, ANCHORS.skew) : 50;
-    const sFsi = piecewiseScore(row.fsi, ANCHORS.ofrFsi);
-    const sCred = piecewiseScore(row.credit, ANCHORS.ofrCredit);
+    const sFsi = piecewiseScore(lastOfr.fsi, ANCHORS.ofrFsi);
+    const sCred = piecewiseScore(lastOfr.credit, ANCHORS.ofrCredit);
     const sCape = capeVal !== null ? piecewiseScore(capeVal, ANCHORS.cape) : 50;
 
     // 6-factor daily composite across 2010–present (zero missing series, zero synthetic backfill)
@@ -629,32 +645,33 @@ const buildCompositeHistory = (
     );
 
     fullDaily.push({
-      date: row.date,
+      date,
       score: Math.min(100, Math.max(0, composite)),
       spx: lastSpx !== null ? roundTo(lastSpx, 2) : null,
       vix: roundTo(lastVix, 2),
-      fsi: roundTo(row.fsi, 2)
+      fsi: roundTo(lastOfr.fsi, 2)
     });
   }
 
   const zoneStats = computeZoneStats(fullDaily);
-  const daily = fullDaily.filter((pt) => pt.date >= chartCutoffStr);
+  const daily5y = fullDaily.filter((pt) => pt.date >= chartCutoffStr);
+  const dailyRecent = fullDaily.filter((pt) => pt.date >= dailyCutoffStr);
 
-  const lastIdx = daily.length - 1;
-  const delta1w = lastIdx >= 5 ? daily[lastIdx].score - daily[lastIdx - 5].score : null;
-  const delta1m = lastIdx >= 21 ? daily[lastIdx].score - daily[lastIdx - 21].score : null;
+  const lastIdx = daily5y.length - 1;
+  const delta1w = lastIdx >= 5 ? daily5y[lastIdx].score - daily5y[lastIdx - 5].score : null;
+  const delta1m = lastIdx >= 21 ? daily5y[lastIdx].score - daily5y[lastIdx - 21].score : null;
 
-  if (daily.length <= 270) {
-    return { sampled: daily, delta1w, delta1m, zoneStats };
+  if (daily5y.length <= 270) {
+    return { sampled: daily5y, dailyRecent, delta1w, delta1m, zoneStats };
   }
 
-  // Keep weekly snapshots (step backward from last day in 5-trading-day increments so spacing stays uniform)
+  // Keep weekly snapshots for 3Y/5Y (step backward from last trading day in 5-day increments)
   const sampled: CompositePoint[] = [];
   for (let i = lastIdx; i >= 0; i -= 5) {
-    sampled.push(daily[i]);
+    sampled.push(daily5y[i]);
   }
   sampled.reverse();
-  return { sampled, delta1w, delta1m, zoneStats };
+  return { sampled, dailyRecent, delta1w, delta1m, zoneStats };
 };
 
 const buildAutoSummary = (
@@ -1293,9 +1310,10 @@ export const fetchRiskData = async (): Promise<RiskData> => {
     stressPillars: stressPillarsContext
   };
 
-  // Build 5Y real composite history + 2010–present zone return stats
+  // Build 5Y weekly history + 1Y daily history through latest official trading day
   const {
     sampled: history,
+    dailyRecent: dailyHistory,
     delta1w: scoreDelta1w,
     delta1m: scoreDelta1m,
     zoneStats
@@ -1332,6 +1350,7 @@ export const fetchRiskData = async (): Promise<RiskData> => {
     indicators: normalizedIndicators,
     contributions,
     history,
+    dailyHistory,
     zoneStats,
     zoneStatsSince: ZONE_STATS_START.slice(0, 4),
     marketContext,

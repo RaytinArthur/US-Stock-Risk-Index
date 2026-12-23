@@ -10,10 +10,11 @@ import {
 } from 'recharts';
 import { Landmark, Layers } from 'lucide-react';
 import { MarketContext } from '../types';
-import { formatShortDate } from '../constants';
+import { Lang, UI_TEXT, formatDateByLang } from '../i18n';
 
 interface MarketInternalsProps {
   context: MarketContext;
+  lang: Lang;
 }
 
 interface YieldTooltipEntry {
@@ -22,26 +23,28 @@ interface YieldTooltipEntry {
   payload?: { tenor: string; yield: number; prevMonthYield: number | null; realYield: number | null };
 }
 
-const YieldTooltip: React.FC<{ active?: boolean; payload?: YieldTooltipEntry[] }> = ({
+const YieldTooltip: React.FC<{ active?: boolean; payload?: YieldTooltipEntry[]; lang: Lang }> = ({
   active,
-  payload
+  payload,
+  lang
 }) => {
   if (!active || !payload?.length || !payload[0].payload) return null;
   const pt = payload[0].payload;
+  const t = UI_TEXT[lang];
   const deltaBps =
     pt.prevMonthYield !== null ? Math.round((pt.yield - pt.prevMonthYield) * 100) : null;
 
   return (
     <div className="rounded-xl border border-slate-700/80 bg-slate-950/95 px-3 py-2 shadow-xl text-xs">
-      <div className="font-semibold text-white mb-1.5">{pt.tenor} Treasury</div>
+      <div className="font-semibold text-white mb-1.5">{pt.tenor}</div>
       <div className="space-y-1">
         <div className="flex justify-between gap-4">
-          <span className="text-slate-400">Current</span>
+          <span className="text-slate-400">{t.current}</span>
           <span className="mono font-semibold text-blue-300">{pt.yield.toFixed(2)}%</span>
         </div>
         {pt.prevMonthYield !== null && (
           <div className="flex justify-between gap-4">
-            <span className="text-slate-400">1M Ago</span>
+            <span className="text-slate-400">{t.oneMonthAgo}</span>
             <span className="mono text-slate-300">
               {pt.prevMonthYield.toFixed(2)}%
               {deltaBps !== null && (
@@ -54,7 +57,7 @@ const YieldTooltip: React.FC<{ active?: boolean; payload?: YieldTooltipEntry[] }
         )}
         {pt.realYield !== null && (
           <div className="flex justify-between gap-4">
-            <span className="text-slate-400">TIPS Real</span>
+            <span className="text-slate-400">{t.tipsReal}</span>
             <span className="mono text-purple-300">{pt.realYield.toFixed(2)}%</span>
           </div>
         )}
@@ -64,7 +67,6 @@ const YieldTooltip: React.FC<{ active?: boolean; payload?: YieldTooltipEntry[] }
 };
 
 const PillarBar: React.FC<{ label: string; value: number }> = ({ label, value }) => {
-  // Visual scale -2.0 (very calm) to +2.0 (stressed); clamps wider spikes cleanly
   const maxAbs = 2.0;
   const pct = Math.min(100, (Math.abs(value) / maxAbs) * 100);
   const isStress = value > 0;
@@ -97,8 +99,9 @@ const PillarBar: React.FC<{ label: string; value: number }> = ({ label, value })
   );
 };
 
-const MarketInternals: React.FC<MarketInternalsProps> = ({ context }) => {
+const MarketInternals: React.FC<MarketInternalsProps> = ({ context, lang }) => {
   const { yieldCurve, stressPillars, funding, spx } = context;
+  const t = UI_TEXT[lang];
   if (!yieldCurve && !stressPillars) return null;
 
   return (
@@ -113,10 +116,10 @@ const MarketInternals: React.FC<MarketInternalsProps> = ({ context }) => {
               </div>
               <div>
                 <h3 className="text-base font-semibold text-white leading-tight">
-                  U.S. Treasury Yield Curve
+                  {t.yieldCurveTitle}
                 </h3>
                 <p className="text-xs text-slate-400 mt-0.5">
-                  Nominal par curve · as of {formatShortDate(yieldCurve.asOf)}
+                  {t.yieldCurveSub} · {t.asOf} {formatDateByLang(yieldCurve.asOf, lang)}
                 </p>
               </div>
             </div>
@@ -165,7 +168,7 @@ const MarketInternals: React.FC<MarketInternalsProps> = ({ context }) => {
                   axisLine={false}
                   tickLine={false}
                 />
-                <Tooltip content={<YieldTooltip />} />
+                <Tooltip content={<YieldTooltip lang={lang} />} />
                 <Line
                   type="monotone"
                   dataKey="prevMonthYield"
@@ -192,16 +195,16 @@ const MarketInternals: React.FC<MarketInternalsProps> = ({ context }) => {
             <div className="flex items-center gap-4">
               <span className="inline-flex items-center gap-1.5">
                 <span className="w-3 h-0.5 rounded bg-blue-400" />
-                Current curve
+                {t.currentCurve}
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <span className="w-3 border-t border-dashed border-slate-500" />
-                ~1M prior {yieldCurve.prevAsOf ? `(${yieldCurve.prevAsOf.slice(5)})` : ''}
+                {t.oneMonthPrior} {yieldCurve.prevAsOf ? `(${yieldCurve.prevAsOf.slice(5)})` : ''}
               </span>
             </div>
             {yieldCurve.real10y !== null && (
               <span className="mono text-purple-300">
-                10Y Real TIPS: {yieldCurve.real10y.toFixed(2)}%
+                {t.realTipsLabel}: {yieldCurve.real10y.toFixed(2)}%
               </span>
             )}
           </div>
@@ -219,10 +222,10 @@ const MarketInternals: React.FC<MarketInternalsProps> = ({ context }) => {
                 </div>
                 <div>
                   <h3 className="text-base font-semibold text-white leading-tight">
-                    OFR Systemic Stress Breakdown
+                    {t.ofrTitle}
                   </h3>
                   <p className="text-xs text-slate-400 mt-0.5">
-                    0.0 = historical average · negative = calm · as of {formatShortDate(stressPillars.asOf)}
+                    {t.ofrSub} · {t.asOf} {formatDateByLang(stressPillars.asOf, lang)}
                   </p>
                 </div>
               </div>
@@ -238,11 +241,11 @@ const MarketInternals: React.FC<MarketInternalsProps> = ({ context }) => {
             </div>
 
             <div className="space-y-3">
-              <PillarBar label="Credit Markets" value={stressPillars.credit} />
-              <PillarBar label="Volatility" value={stressPillars.volatility} />
-              <PillarBar label="Equity Valuation" value={stressPillars.equityValuation} />
-              <PillarBar label="Safe Assets" value={stressPillars.safeAssets} />
-              <PillarBar label="Funding Liquidity" value={stressPillars.funding} />
+              <PillarBar label={t.pillars.credit} value={stressPillars.credit} />
+              <PillarBar label={t.pillars.volatility} value={stressPillars.volatility} />
+              <PillarBar label={t.pillars.equityValuation} value={stressPillars.equityValuation} />
+              <PillarBar label={t.pillars.safeAssets} value={stressPillars.safeAssets} />
+              <PillarBar label={t.pillars.funding} value={stressPillars.funding} />
             </div>
           </div>
         )}
@@ -253,35 +256,37 @@ const MarketInternals: React.FC<MarketInternalsProps> = ({ context }) => {
             {funding?.sofr !== null && funding?.sofr !== undefined && (
               <div className="rounded-xl bg-slate-950/55 border border-slate-800/60 px-3 py-2">
                 <div className="text-[10px] uppercase tracking-wider text-slate-500 font-semibold whitespace-nowrap">
-                  SOFR Rate
+                  {t.sofrRate}
                 </div>
                 <div className="text-sm font-bold mono text-slate-100 mt-0.5">
                   {funding.sofr.toFixed(2)}%
                 </div>
                 <div className="text-[10px] text-slate-500 mt-0.5">
-                  {funding.sofrDispersionBps !== null ? `p99–p1: ${funding.sofrDispersionBps}bp` : 'Overnight repo'}
+                  {funding.sofrDispersionBps !== null
+                    ? `${t.dispersionLabel}: ${funding.sofrDispersionBps}bp`
+                    : t.overnightRepo}
                 </div>
               </div>
             )}
             {funding?.effr !== null && funding?.effr !== undefined && (
               <div className="rounded-xl bg-slate-950/55 border border-slate-800/60 px-3 py-2">
                 <div className="text-[10px] uppercase tracking-wider text-slate-500 font-semibold whitespace-nowrap">
-                  Fed Funds
+                  {t.fedFunds}
                 </div>
                 <div className="text-sm font-bold mono text-slate-100 mt-0.5">
                   {funding.effr.toFixed(2)}%
                 </div>
                 <div className="text-[10px] text-slate-500 mt-0.5">
                   {funding.sofrEffrSpreadBps !== null
-                    ? `SOFR–EFFR: ${funding.sofrEffrSpreadBps > 0 ? '+' : ''}${funding.sofrEffrSpreadBps}bp`
-                    : 'Unsecured'}
+                    ? `${t.spreadLabel}: ${funding.sofrEffrSpreadBps > 0 ? '+' : ''}${funding.sofrEffrSpreadBps}bp`
+                    : t.unsecured}
                 </div>
               </div>
             )}
             {spx && spx.distMa200Pct !== null && (
               <div className="rounded-xl bg-slate-950/55 border border-slate-800/60 px-3 py-2">
                 <div className="text-[10px] uppercase tracking-wider text-slate-500 font-semibold whitespace-nowrap">
-                  vs 200D MA
+                  {t.vs200d}
                 </div>
                 <div
                   className={`text-sm font-bold mono mt-0.5 ${
@@ -292,14 +297,14 @@ const MarketInternals: React.FC<MarketInternalsProps> = ({ context }) => {
                   {spx.distMa200Pct.toFixed(2)}%
                 </div>
                 <div className="text-[10px] text-slate-500 mono mt-0.5">
-                  MA {spx.ma200?.toLocaleString('en-US', { maximumFractionDigits: 0 })}
+                  {t.maLabel} {spx.ma200?.toLocaleString('en-US', { maximumFractionDigits: 0 })}
                 </div>
               </div>
             )}
             {spx && spx.drawdown52wPct !== null && (
               <div className="rounded-xl bg-slate-950/55 border border-slate-800/60 px-3 py-2">
                 <div className="text-[10px] uppercase tracking-wider text-slate-500 font-semibold whitespace-nowrap">
-                  1Y Drawdown
+                  {t.drawdown1y}
                 </div>
                 <div
                   className={`text-sm font-bold mono mt-0.5 ${
@@ -309,7 +314,7 @@ const MarketInternals: React.FC<MarketInternalsProps> = ({ context }) => {
                   {spx.drawdown52wPct.toFixed(2)}%
                 </div>
                 <div className="text-[10px] text-slate-500 mono mt-0.5">
-                  Hi {spx.high52w?.toLocaleString('en-US', { maximumFractionDigits: 0 })}
+                  {t.hiLabel} {spx.high52w?.toLocaleString('en-US', { maximumFractionDigits: 0 })}
                 </div>
               </div>
             )}

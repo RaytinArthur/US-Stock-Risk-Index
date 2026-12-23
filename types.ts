@@ -147,6 +147,7 @@ export interface RiskData {
   indicators: Indicator[];
   contributions: ContributionItem[];
   history: CompositePoint[];
+  dailyHistory: CompositePoint[];
   zoneStats: ZoneStat[];
   zoneStatsSince: string;
   marketContext: MarketContext;

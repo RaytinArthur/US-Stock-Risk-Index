@@ -13,16 +13,24 @@ import { RiskData } from './types';
 import {
   ACTION_ZONES,
   PRIMARY_INDICATOR_IDS,
-  formatShortDate,
   getActionZone,
   getRiskThreshold
 } from './constants';
+import {
+  Lang,
+  UI_TEXT,
+  buildLocalizedSummary,
+  formatDateByLang,
+  getInitialLang,
+  getZoneCopy,
+  saveLang
+} from './i18n';
 import RiskGauge from './components/RiskGauge';
 import CompositeHistoryChart from './components/CompositeHistoryChart';
 import MarketInternals from './components/MarketInternals';
 import IndicatorCard from './components/IndicatorCard';
 
-const LoadingSkeleton: React.FC = () => (
+const LoadingSkeleton: React.FC<{ lang: Lang }> = ({ lang }) => (
   <div className="min-h-screen px-4 sm:px-6 lg:px-8 py-8 max-w-6xl mx-auto">
     <div className="h-10 w-60 bg-slate-800/60 rounded-xl animate-pulse mb-8" />
     <div className="panel rounded-3xl p-8 md:p-10 mb-8 grid md:grid-cols-12 gap-8 items-center">
@@ -42,17 +50,30 @@ const LoadingSkeleton: React.FC = () => (
     </div>
     <div className="flex flex-col items-center gap-2 text-slate-400 text-sm mt-8">
       <RefreshCw className="w-5 h-5 text-blue-400 animate-spin" />
-      <span>Loading live market data...</span>
+      <span>{UI_TEXT[lang].loading}</span>
     </div>
   </div>
 );
 
 const App: React.FC = () => {
+  const [lang, setLang] = useState<Lang>(getInitialLang);
   const [data, setData] = useState<RiskData | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [showDetails, setShowDetails] = useState(false);
+
+  const t = UI_TEXT[lang];
+
+  const handleToggleLang = (next: Lang) => {
+    setLang(next);
+    saveLang(next);
+  };
+
+  useEffect(() => {
+    document.title = lang === 'zh' ? '美股风险指数 — 实时市场风险监控' : 'US Stock Risk Index — Live Market Risk Monitor';
+    document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
+  }, [lang]);
 
   const loadData = useCallback(async () => {
     setIsRefreshing(true);
@@ -62,11 +83,7 @@ const App: React.FC = () => {
       setData(result.data);
     } catch (error) {
       console.error('Failed to fetch market risk data:', error);
-      setErrorMessage(
-        error instanceof Error
-          ? error.message
-          : 'Unable to load live market risk data. Please try refreshing.'
-      );
+      setErrorMessage(error instanceof Error ? error.message : null);
     } finally {
       setIsLoading(false);
       setIsRefreshing(false);
@@ -87,6 +104,11 @@ const App: React.FC = () => {
     [data]
   );
 
+  const localizedSummary = useMemo(
+    () => (data ? buildLocalizedSummary(data.totalScore, data.indicators, lang) : ''),
+    [data, lang]
+  );
+
   const { primaryIndicators, extraIndicators } = useMemo(() => {
     if (!data) return { primaryIndicators: [], extraIndicators: [] };
     const primarySet = new Set<string>(PRIMARY_INDICATOR_IDS);
@@ -98,7 +120,7 @@ const App: React.FC = () => {
   }, [data]);
 
   if (isLoading) {
-    return <LoadingSkeleton />;
+    return <LoadingSkeleton lang={lang} />;
   }
 
   if (!data || !currentThreshold || !currentZone) {
@@ -108,9 +130,9 @@ const App: React.FC = () => {
           <div className="mx-auto w-12 h-12 rounded-2xl bg-rose-500/10 border border-rose-500/20 flex items-center justify-center text-rose-400">
             <AlertTriangle className="w-6 h-6" />
           </div>
-          <h1 className="text-xl font-bold text-white">Live Data Unavailable</h1>
+          <h1 className="text-xl font-bold text-white">{t.unavailableTitle}</h1>
           <p className="text-sm text-slate-400 leading-relaxed">
-            {errorMessage || 'Could not reach the official market data endpoints.'}
+            {errorMessage || t.unavailableFallback}
           </p>
           <button
             type="button"
@@ -118,7 +140,7 @@ const App: React.FC = () => {
             className="inline-flex items-center gap-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white px-4 py-2.5 text-sm font-semibold transition-colors cursor-pointer"
           >
             <RefreshCw className={`w-4 h-4 ${isRefreshing ? 'animate-spin' : ''}`} />
-            Retry
+            {t.retry}
           </button>
         </div>
       </div>
@@ -130,7 +152,7 @@ const App: React.FC = () => {
 
   return (
     <div className="min-h-screen pb-14">
-      {/* Minimal Sticky Header */}
+      {/* Minimal Sticky Header with Top Language Switch */}
       <header className="sticky top-0 z-50 border-b border-slate-800/80 bg-[#070b14]/80 backdrop-blur-xl">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
@@ -138,7 +160,7 @@ const App: React.FC = () => {
               <TrendingUp className="w-4 h-4 text-white" />
             </div>
             <h1 className="text-base sm:text-lg font-bold tracking-tight text-white truncate">
-              US Stock Risk Index
+              {t.appTitle}
             </h1>
             <span
               className={`hidden sm:inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider border ${
@@ -152,14 +174,45 @@ const App: React.FC = () => {
                   allPrimaryLive ? 'bg-emerald-400' : 'bg-amber-400'
                 }`}
               />
-              Live
+              {t.live}
             </span>
           </div>
 
-          <div className="flex items-center gap-3 shrink-0">
-            <span className="hidden sm:inline text-xs text-slate-400 mono">
-              {formatShortDate(data.dataAsOf)}
+          <div className="flex items-center gap-2.5 sm:gap-3 shrink-0">
+            <span className="hidden md:inline text-xs text-slate-400 mono">
+              {formatDateByLang(data.dataAsOf, lang)}
             </span>
+
+            {/* Language Toggle */}
+            <div
+              role="group"
+              aria-label="Language switch"
+              className="inline-flex items-center rounded-xl bg-slate-900/80 border border-slate-700/80 p-0.5"
+            >
+              <button
+                type="button"
+                onClick={() => handleToggleLang('zh')}
+                className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                  lang === 'zh'
+                    ? 'bg-blue-600 text-white shadow-sm'
+                    : 'text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                中
+              </button>
+              <button
+                type="button"
+                onClick={() => handleToggleLang('en')}
+                className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                  lang === 'en'
+                    ? 'bg-blue-600 text-white shadow-sm'
+                    : 'text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                EN
+              </button>
+            </div>
+
             <button
               type="button"
               onClick={loadData}
@@ -167,7 +220,7 @@ const App: React.FC = () => {
               className="inline-flex items-center gap-1.5 rounded-xl bg-slate-800/80 hover:bg-slate-700/80 text-slate-100 border border-slate-700/80 px-3 py-1.5 text-xs font-semibold transition-all disabled:opacity-50 cursor-pointer"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin' : ''}`} />
-              <span className="hidden sm:inline">Refresh</span>
+              <span className="hidden sm:inline">{t.refresh}</span>
             </button>
           </div>
         </div>
@@ -194,27 +247,29 @@ const App: React.FC = () => {
                 score={data.totalScore}
                 delta1w={data.scoreDelta1w}
                 delta1m={data.scoreDelta1m}
+                lang={lang}
               />
             </div>
 
             <div className="lg:col-span-7 space-y-6">
               <div>
                 <h2 className="text-2xl sm:text-3xl font-bold text-white tracking-tight">
-                  Market Risk Pulse
+                  {t.pulseTitle}
                 </h2>
                 <p className="text-[15px] text-slate-300 leading-relaxed mt-3 max-w-xl">
-                  {data.autoSummary}
+                  {localizedSummary}
                 </p>
               </div>
 
               {/* Simple 3-Step Reading Guide */}
               <div>
                 <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-2.5">
-                  How to read this score
+                  {t.howToRead}
                 </div>
                 <div className="grid sm:grid-cols-3 gap-3">
                   {ACTION_ZONES.map((zone) => {
                     const isActive = zone.id === currentZone.id;
+                    const zCopy = getZoneCopy(zone.id, lang);
                     return (
                       <div
                         key={zone.id}
@@ -233,15 +288,15 @@ const App: React.FC = () => {
                               className="text-[10px] font-bold uppercase tracking-wider"
                               style={{ color: zone.color }}
                             >
-                              Now
+                              {t.now}
                             </span>
                           )}
                         </div>
                         <div className="text-xs font-semibold text-white mt-1">
-                          {zone.label}
+                          {zCopy.label}
                         </div>
                         <div className="text-[11px] text-slate-400 mt-1 leading-snug">
-                          {zone.hint}
+                          {zCopy.hint}
                         </div>
                       </div>
                     );
@@ -253,7 +308,7 @@ const App: React.FC = () => {
               {spx && (
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-slate-400 pt-1">
                   <span>
-                    S&amp;P 500{' '}
+                    {t.sp500}{' '}
                     <strong className="mono text-white ml-1">
                       {spx.price.toLocaleString('en-US', { maximumFractionDigits: 0 })}
                     </strong>
@@ -265,12 +320,12 @@ const App: React.FC = () => {
                       }`}
                     >
                       {spx.change1dPct >= 0 ? '+' : ''}
-                      {spx.change1dPct.toFixed(2)}% today
+                      {spx.change1dPct.toFixed(2)}% {t.today}
                     </span>
                   )}
                   {spx.drawdown52wPct !== null && (
                     <span className="mono text-slate-400">
-                      {spx.drawdown52wPct.toFixed(1)}% from 1Y high
+                      {spx.drawdown52wPct.toFixed(1)}% {t.from1yHigh}
                     </span>
                   )}
                 </div>
@@ -282,23 +337,25 @@ const App: React.FC = () => {
         {/* Section 2: Risk Index vs. S&P 500 + Real Historical Return Proof */}
         <CompositeHistoryChart
           history={data.history}
+          dailyHistory={data.dailyHistory}
           zoneStats={data.zoneStats}
           zoneStatsSince={data.zoneStatsSince}
           currentScore={data.totalScore}
+          lang={lang}
         />
 
-        {/* Section 3: 4 Core Drivers (Plain English) */}
+        {/* Section 3: 4 Core Drivers */}
         <section className="space-y-4">
           <div className="flex items-baseline justify-between gap-3">
-            <h2 className="text-lg font-semibold text-white">Key Drivers</h2>
+            <h2 className="text-lg font-semibold text-white">{t.keyDrivers}</h2>
             <span className="text-xs text-slate-500">
-              {data.liveCount}/{data.totalCount} official feeds live
+              {data.liveCount}/{data.totalCount} {t.feedsLive}
             </span>
           </div>
 
           <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
             {primaryIndicators.map((ind) => (
-              <IndicatorCard key={ind.id} indicator={ind} compact />
+              <IndicatorCard key={ind.id} indicator={ind} compact lang={lang} />
             ))}
           </div>
         </section>
@@ -312,11 +369,9 @@ const App: React.FC = () => {
           >
             <div>
               <div className="text-sm font-semibold text-slate-100">
-                {showDetails ? 'Hide' : 'Show'} more details &amp; data sources
+                {showDetails ? t.hideMore : t.showMore}
               </div>
-              <div className="text-xs text-slate-400 mt-0.5">
-                Other 4 indicators, Treasury yield curve, OFR stress breakdown, and official source links
-              </div>
+              <div className="text-xs text-slate-400 mt-0.5">{t.moreSub}</div>
             </div>
             <ChevronDown
               className={`w-5 h-5 text-slate-400 shrink-0 transition-transform duration-200 ${
@@ -327,80 +382,80 @@ const App: React.FC = () => {
 
           {showDetails && (
             <div className="space-y-6 pt-1">
-              {/* Remaining 4 Indicators */}
               {extraIndicators.length > 0 && (
                 <div className="space-y-3">
                   <h3 className="text-sm font-semibold text-slate-300">
-                    Supporting Indicators
+                    {t.supportingIndicators}
                   </h3>
                   <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
                     {extraIndicators.map((ind) => (
-                      <IndicatorCard key={ind.id} indicator={ind} compact={false} />
+                      <IndicatorCard key={ind.id} indicator={ind} compact={false} lang={lang} />
                     ))}
                   </div>
                 </div>
               )}
 
-              {/* Yield Curve + OFR Breakdown & NY Fed */}
-              <MarketInternals context={data.marketContext} />
+              <MarketInternals context={data.marketContext} lang={lang} />
 
-              {/* Verified Data Sources (5x2 symmetric grid) */}
               <div className="panel rounded-2xl p-6">
                 <div className="flex items-center gap-3 mb-4">
                   <div className="p-2 rounded-xl bg-slate-800/80 border border-slate-700/70 text-blue-400">
                     <Database className="w-4 h-4" />
                   </div>
                   <div>
-                    <h3 className="text-base font-semibold text-white">Verified Data Sources</h3>
-                    <p className="text-xs text-slate-400">
-                      Every score pulls directly from free official public archives.
-                    </p>
+                    <h3 className="text-base font-semibold text-white">{t.sourcesTitle}</h3>
+                    <p className="text-xs text-slate-400">{t.sourcesSub}</p>
                   </div>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  {data.sources.map((source, idx) => (
-                    <a
-                      key={`${source.uri}-${idx}`}
-                      href={source.uri}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="group flex items-start justify-between gap-3 p-3.5 rounded-xl bg-slate-950/50 border border-slate-800/70 hover:border-blue-500/40 hover:bg-slate-900/70 transition-all"
-                    >
-                      <div className="min-w-0">
-                        <div className="text-slate-200 text-xs font-semibold truncate group-hover:text-white">
-                          {source.title}
+                  {data.sources.map((source, idx) => {
+                    const freqLabel =
+                      source.frequency === 'Daily'
+                        ? t.daily
+                        : source.frequency === 'Monthly'
+                          ? t.monthly
+                          : source.frequency;
+                    return (
+                      <a
+                        key={`${source.uri}-${idx}`}
+                        href={source.uri}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="group flex items-start justify-between gap-3 p-3.5 rounded-xl bg-slate-950/50 border border-slate-800/70 hover:border-blue-500/40 hover:bg-slate-900/70 transition-all"
+                      >
+                        <div className="min-w-0">
+                          <div className="text-slate-200 text-xs font-semibold truncate group-hover:text-white">
+                            {source.title}
+                          </div>
+                          <div className="flex items-center gap-2 text-[10px] text-slate-500 mt-1">
+                            <span className="truncate">{source.provider}</span>
+                            {freqLabel && (
+                              <>
+                                <span>·</span>
+                                <span>{freqLabel}</span>
+                              </>
+                            )}
+                            {source.asOf && (
+                              <>
+                                <span>·</span>
+                                <span className="text-emerald-400/90 mono">
+                                  {formatDateByLang(source.asOf, lang)}
+                                </span>
+                              </>
+                            )}
+                          </div>
                         </div>
-                        <div className="flex items-center gap-2 text-[10px] text-slate-500 mt-1">
-                          <span className="truncate">{source.provider}</span>
-                          {source.frequency && (
-                            <>
-                              <span>·</span>
-                              <span>{source.frequency}</span>
-                            </>
-                          )}
-                          {source.asOf && (
-                            <>
-                              <span>·</span>
-                              <span className="text-emerald-400/90 mono">
-                                {formatShortDate(source.asOf)}
-                              </span>
-                            </>
-                          )}
-                        </div>
-                      </div>
-                      <ExternalLink className="w-3.5 h-3.5 text-slate-600 group-hover:text-blue-400 shrink-0 mt-0.5 transition-colors" />
-                    </a>
-                  ))}
+                        <ExternalLink className="w-3.5 h-3.5 text-slate-600 group-hover:text-blue-400 shrink-0 mt-0.5 transition-colors" />
+                      </a>
+                    );
+                  })}
                 </div>
               </div>
 
-              {/* Concise Methodology Note */}
               <div className="panel-subtle rounded-2xl px-5 py-4 text-xs text-slate-400 leading-relaxed space-y-1.5">
-                <div className="font-semibold text-slate-200">How the score is calculated</div>
-                <p>
-                  Live headline score (0–100) blends 8 real indicators across Volatility (30%: VIX 15%, VIX/VIX3M 10%, SKEW 5%), Credit (15%: High Yield OAS), Macro (25%: 10Y–2Y spread 15%, 10Y real yield 10%), Valuation (15%: Shiller CAPE), and Systemic Stress (15%: OFR FSI). The historical chart uses the 6 continuous daily/monthly series available since 2010 for apples-to-apples comparisons.
-                </p>
+                <div className="font-semibold text-slate-200">{t.methodTitle}</div>
+                <p>{t.methodBody}</p>
               </div>
             </div>
           )}
@@ -410,9 +465,11 @@ const App: React.FC = () => {
         <footer className="pt-4 border-t border-slate-800/60 flex flex-col sm:flex-row items-center justify-between gap-2 text-[11px] text-slate-500">
           <div className="inline-flex items-center gap-1.5">
             <AlertTriangle className="w-3.5 h-3.5 text-amber-500/70 shrink-0" />
-            <span>For research and reference only — not financial advice. Past patterns do not guarantee future returns.</span>
+            <span>{t.disclaimer}</span>
           </div>
-          <span className="shrink-0">Official public market data · v{data.methodologyVersion}</span>
+          <span className="shrink-0">
+            {t.footerRight} · v{data.methodologyVersion}
+          </span>
         </footer>
       </main>
     </div>
