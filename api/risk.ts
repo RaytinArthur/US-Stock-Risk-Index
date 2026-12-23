@@ -190,7 +190,7 @@ const sliceRecent = (series: DataPoint[], count: number): DataPoint[] =>
   series.length > count ? series.slice(series.length - count) : series.slice();
 
 // --- Two-Sided 0–100 Normalized Formula Anchors ---
-// Low (<20 / <40) = Overheated / Escape Top; 40–69 = Normal; 70–79 = Pullback; 80+ = Prime Dip-Buy
+// Low (<20 / <40) = Overheated / Escape Top; 40–70 = Normal; 70–80 = Pullback; 80+ = Prime Dip-Buy
 const NORM_ANCHORS = {
   vix: [
     [10.0, 4],
@@ -830,10 +830,10 @@ const ZONE_STATS_START = '2010-01-01';
 
 const computeZoneStats = (daily: CompositePoint[]): ZoneStat[] => {
   const defs: { id: ZoneId; label: string; range: string; min: number; max: number }[] = [
-    { id: 'escape', label: 'Escape Top', range: '0–19', min: 0, max: 20 },
-    { id: 'overheat', label: 'Overheated', range: '20–39', min: 20, max: 40 },
-    { id: 'normal', label: 'Normal', range: '40–69', min: 40, max: 70 },
-    { id: 'pullback', label: 'Dip Watch', range: '70–79', min: 70, max: 80 },
+    { id: 'escape', label: 'Escape Top', range: '0–20', min: 0, max: 20 },
+    { id: 'overheat', label: 'Overheated', range: '20–40', min: 20, max: 40 },
+    { id: 'normal', label: 'Normal', range: '40–70', min: 40, max: 70 },
+    { id: 'pullback', label: 'Dip Watch', range: '70–80', min: 70, max: 80 },
     { id: 'panic', label: 'Prime Dip-Buy', range: '80+', min: 80, max: 101 }
   ];
 
@@ -1050,7 +1050,7 @@ const buildAutoSummary = (totalScore: number, termInverted: boolean): string => 
     return 'Sentiment is running hot (<40) with low volatility and stretched prices. Avoid chasing rallies here and wait for better pullbacks.';
   }
   if (totalScore < 70) {
-    return 'The market sits in its normal 40–69 range — neither overheated euphoria nor panic discount. Stick to your regular investment plan.';
+    return 'The market sits in its normal 40–70 range — neither overheated euphoria nor panic discount. Stick to your regular investment plan.';
   }
   if (totalScore < 80) {
     return termInverted

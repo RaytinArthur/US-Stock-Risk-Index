@@ -1,6 +1,6 @@
 import { RiskData } from '../types';
 
-const RISK_CACHE_KEY = 'us-stock-risk-index:v6:last-live-snapshot';
+const RISK_CACHE_KEY = 'us-stock-risk-index:v7:last-live-snapshot';
 
 const loadCachedRiskData = (): RiskData | null => {
   try {

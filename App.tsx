@@ -31,25 +31,29 @@ import MarketInternals from './components/MarketInternals';
 import IndicatorCard from './components/IndicatorCard';
 
 const LoadingSkeleton: React.FC<{ lang: Lang }> = ({ lang }) => (
-  <div className="min-h-screen px-4 sm:px-6 lg:px-8 py-8 max-w-6xl mx-auto">
-    <div className="h-10 w-60 bg-slate-800/60 rounded-xl animate-pulse mb-8" />
-    <div className="panel rounded-3xl p-8 md:p-10 mb-8 grid md:grid-cols-12 gap-8 items-center">
-      <div className="md:col-span-5 flex flex-col items-center gap-4">
-        <div className="w-72 h-44 rounded-t-full bg-slate-800/50 animate-pulse" />
-        <div className="h-8 w-36 rounded-full bg-slate-800/60 animate-pulse" />
-      </div>
-      <div className="md:col-span-7 space-y-4">
-        <div className="h-8 w-52 bg-slate-800/60 rounded-lg animate-pulse" />
-        <div className="h-14 w-full bg-slate-800/40 rounded-xl animate-pulse" />
-        <div className="grid grid-cols-3 gap-3">
-          <div className="h-20 bg-slate-800/40 rounded-xl animate-pulse" />
-          <div className="h-20 bg-slate-800/40 rounded-xl animate-pulse" />
-          <div className="h-20 bg-slate-800/40 rounded-xl animate-pulse" />
+  <div className="min-h-screen px-4 sm:px-6 lg:px-8 py-10 max-w-6xl mx-auto">
+    <div className="h-9 w-52 bg-white/[0.06] rounded-full animate-pulse mb-8" />
+    <div className="panel rounded-[32px] p-8 md:p-11 mb-8">
+      <div className="h-6 w-64 bg-white/[0.06] rounded-full animate-pulse mb-8" />
+      <div className="grid lg:grid-cols-12 gap-10 items-center">
+        <div className="lg:col-span-6 flex flex-col items-center gap-5">
+          <div className="w-80 h-48 rounded-t-full bg-white/[0.05] animate-pulse" />
+          <div className="h-8 w-40 rounded-full bg-white/[0.06] animate-pulse" />
+        </div>
+        <div className="lg:col-span-6 space-y-5">
+          <div className="h-8 w-52 bg-white/[0.06] rounded-xl animate-pulse" />
+          <div className="h-16 w-full bg-white/[0.04] rounded-2xl animate-pulse" />
+          <div className="grid grid-cols-2 gap-3">
+            <div className="h-24 bg-white/[0.04] rounded-2xl animate-pulse" />
+            <div className="h-24 bg-white/[0.04] rounded-2xl animate-pulse" />
+            <div className="h-24 bg-white/[0.04] rounded-2xl animate-pulse" />
+            <div className="h-24 bg-white/[0.04] rounded-2xl animate-pulse" />
+          </div>
         </div>
       </div>
     </div>
-    <div className="flex flex-col items-center gap-2 text-slate-400 text-sm mt-8">
-      <RefreshCw className="w-5 h-5 text-blue-400 animate-spin" />
+    <div className="flex flex-col items-center gap-2.5 text-zinc-500 text-sm mt-8">
+      <RefreshCw className="w-4 h-4 text-zinc-400 animate-spin" />
       <span>{UI_TEXT[lang].loading}</span>
     </div>
   </div>
@@ -71,7 +75,10 @@ const App: React.FC = () => {
   };
 
   useEffect(() => {
-    document.title = lang === 'zh' ? '美股风险指数 — 实时市场风险监控' : 'US Stock Risk Index — Live Market Risk Monitor';
+    document.title =
+      lang === 'zh'
+        ? '美股风险指数 — 实时市场风险监控'
+        : 'US Stock Risk Index — Live Market Risk Monitor';
     document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
   }, [lang]);
 
@@ -126,18 +133,20 @@ const App: React.FC = () => {
   if (!data || !currentThreshold || !currentZone) {
     return (
       <div className="min-h-screen flex items-center justify-center p-6">
-        <div className="panel rounded-2xl p-8 max-w-md w-full text-center space-y-4">
-          <div className="mx-auto w-12 h-12 rounded-2xl bg-rose-500/10 border border-rose-500/20 flex items-center justify-center text-rose-400">
+        <div className="panel rounded-[28px] p-8 max-w-md w-full text-center space-y-4">
+          <div className="mx-auto w-12 h-12 rounded-2xl bg-[#FF453A]/12 border border-[#FF453A]/25 flex items-center justify-center text-[#FF453A]">
             <AlertTriangle className="w-6 h-6" />
           </div>
-          <h1 className="text-xl font-bold text-white">{t.unavailableTitle}</h1>
-          <p className="text-sm text-slate-400 leading-relaxed">
+          <h1 className="text-xl font-semibold text-[#f5f5f7] tracking-tight">
+            {t.unavailableTitle}
+          </h1>
+          <p className="text-sm text-zinc-400 leading-relaxed">
             {errorMessage || t.unavailableFallback}
           </p>
           <button
             type="button"
             onClick={() => loadData(true)}
-            className="inline-flex items-center gap-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white px-4 py-2.5 text-sm font-semibold transition-colors cursor-pointer"
+            className="inline-flex items-center gap-2 rounded-full bg-[#f5f5f7] hover:bg-white text-black px-5 py-2.5 text-sm font-semibold transition-colors cursor-pointer"
           >
             <RefreshCw className={`w-4 h-4 ${isRefreshing ? 'animate-spin' : ''}`} />
             {t.retry}
@@ -148,60 +157,37 @@ const App: React.FC = () => {
   }
 
   const allPrimaryLive = data.liveCount === data.totalCount;
+  const isIntradayLive = Boolean(data.isIntraday && data.marketOpen);
   const spx = data.marketContext.spx;
 
   return (
-    <div className="min-h-screen pb-14">
-      {/* Minimal Sticky Header with Top Language Switch */}
-      <header className="sticky top-0 z-50 border-b border-slate-800/80 bg-[#070b14]/80 backdrop-blur-xl">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-blue-500 to-blue-700 flex items-center justify-center shadow-lg shadow-blue-900/30 shrink-0">
-              <TrendingUp className="w-4 h-4 text-white" />
+    <div className="min-h-screen pb-16">
+      {/* Ultra-Minimal Apple Frosted Top Navigation */}
+      <header className="sticky top-0 z-50 border-b border-white/[0.08] bg-black/72 backdrop-blur-2xl">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 h-14 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-7 h-7 rounded-[9px] bg-white/[0.08] border border-white/[0.12] flex items-center justify-center shrink-0">
+              <TrendingUp className="w-3.5 h-3.5 text-[#f5f5f7]" />
             </div>
-            <h1 className="text-base sm:text-lg font-bold tracking-tight text-white truncate">
+            <h1 className="text-[15px] sm:text-base font-semibold tracking-[-0.015em] text-[#f5f5f7] truncate">
               {t.appTitle}
             </h1>
-            <span
-              className={`hidden sm:inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider border ${
-                allPrimaryLive
-                  ? 'bg-emerald-500/10 border-emerald-500/25 text-emerald-400'
-                  : 'bg-amber-500/10 border-amber-500/25 text-amber-300'
-              }`}
-            >
-              <span className="relative flex h-1.5 w-1.5">
-                {data.isIntraday && data.marketOpen && (
-                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
-                )}
-                <span
-                  className={`relative inline-flex rounded-full h-1.5 w-1.5 ${
-                    allPrimaryLive ? 'bg-emerald-400' : 'bg-amber-400'
-                  }`}
-                />
-              </span>
-              {data.isIntraday && data.marketOpen ? t.liveIntraday : t.live}
-            </span>
           </div>
 
-          <div className="flex items-center gap-2.5 sm:gap-3 shrink-0">
-            <span className="hidden md:inline text-xs text-slate-400 mono">
-              {formatDateByLang(data.dataAsOf, lang)}
-              {data.isIntraday && data.marketOpen ? ` · ${t.todayTag}` : ''}
-            </span>
-
-            {/* Language Toggle */}
+          <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
+            {/* Apple Capsule Segmented Language Switch */}
             <div
               role="group"
               aria-label="Language switch"
-              className="inline-flex items-center rounded-xl bg-slate-900/80 border border-slate-700/80 p-0.5"
+              className="inline-flex items-center rounded-full bg-white/[0.06] border border-white/[0.08] p-0.5"
             >
               <button
                 type="button"
                 onClick={() => handleToggleLang('zh')}
-                className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                className={`px-3 py-1 rounded-full text-xs font-semibold transition-all cursor-pointer ${
                   lang === 'zh'
-                    ? 'bg-blue-600 text-white shadow-sm'
-                    : 'text-slate-400 hover:text-slate-200'
+                    ? 'bg-[#f5f5f7] text-black shadow-sm'
+                    : 'text-zinc-400 hover:text-zinc-200'
                 }`}
               >
                 中
@@ -209,10 +195,10 @@ const App: React.FC = () => {
               <button
                 type="button"
                 onClick={() => handleToggleLang('en')}
-                className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                className={`px-3 py-1 rounded-full text-xs font-semibold transition-all cursor-pointer ${
                   lang === 'en'
-                    ? 'bg-blue-600 text-white shadow-sm'
-                    : 'text-slate-400 hover:text-slate-200'
+                    ? 'bg-[#f5f5f7] text-black shadow-sm'
+                    : 'text-zinc-400 hover:text-zinc-200'
                 }`}
               >
                 EN
@@ -223,7 +209,7 @@ const App: React.FC = () => {
               type="button"
               onClick={() => loadData(true)}
               disabled={isRefreshing}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-slate-800/80 hover:bg-slate-700/80 text-slate-100 border border-slate-700/80 px-3 py-1.5 text-xs font-semibold transition-all disabled:opacity-50 cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-full bg-white/[0.07] hover:bg-white/[0.13] text-zinc-200 border border-white/[0.09] px-3.5 py-1.5 text-xs font-medium transition-all disabled:opacity-50 cursor-pointer"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin' : ''}`} />
               <span className="hidden sm:inline">{t.refresh}</span>
@@ -232,23 +218,83 @@ const App: React.FC = () => {
         </div>
       </header>
 
-      <main className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 mt-6 sm:mt-8 space-y-6 sm:space-y-8">
+      <main className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 mt-6 sm:mt-8 space-y-7 sm:space-y-8">
         {data.fallbackNotice && (
-          <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-2.5 flex items-start gap-2.5 text-xs text-amber-200">
-            <Info className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+          <div className="rounded-2xl border border-[#FF9F0A]/25 bg-[#FF9F0A]/10 px-4 py-3 flex items-start gap-2.5 text-xs text-[#FFD60A]">
+            <Info className="w-4 h-4 text-[#FF9F0A] shrink-0 mt-0.5" />
             <span>{data.fallbackNotice}</span>
           </div>
         )}
 
-        {/* Section 1: Clean Hero (Gauge + Verdict + 3-Zone Guide) */}
-        <section className="panel rounded-3xl p-6 sm:p-8 lg:p-10 relative overflow-hidden">
+        {/* Section 1: Enlarged Apple Hero Dashboard (Top Date Strip + Enlarged Gauge + Spacious Right Column) */}
+        <section className="panel rounded-[32px] p-6 sm:p-9 lg:p-11 relative overflow-hidden">
           <div
-            className="pointer-events-none absolute -top-24 -left-24 w-96 h-96 rounded-full opacity-[0.11] blur-3xl transition-colors duration-700"
+            className="pointer-events-none absolute -top-32 -left-24 w-[420px] h-[420px] rounded-full opacity-[0.09] blur-3xl transition-colors duration-700"
             style={{ backgroundColor: currentThreshold.color }}
           />
 
-          <div className="relative grid lg:grid-cols-12 gap-8 lg:gap-10 items-center">
-            <div className="lg:col-span-5 flex items-center justify-center">
+          {/* Prominent Date & Live Market Strip at Top of Hero Dashboard */}
+          <div className="relative flex flex-wrap items-center justify-between gap-x-6 gap-y-3 pb-5 mb-7 sm:mb-9 border-b border-white/[0.075]">
+            <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
+              <span
+                className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-semibold tracking-wide border ${
+                  allPrimaryLive
+                    ? 'bg-[#30D158]/12 border-[#30D158]/28 text-[#30D158]'
+                    : 'bg-[#FF9F0A]/12 border-[#FF9F0A]/28 text-[#FF9F0A]'
+                }`}
+              >
+                <span className="relative flex h-1.5 w-1.5">
+                  {isIntradayLive && (
+                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#30D158] opacity-75" />
+                  )}
+                  <span
+                    className={`relative inline-flex rounded-full h-1.5 w-1.5 ${
+                      allPrimaryLive ? 'bg-[#30D158]' : 'bg-[#FF9F0A]'
+                    }`}
+                  />
+                </span>
+                {isIntradayLive ? t.liveIntraday : t.eodTag}
+              </span>
+              <span className="text-[15px] sm:text-base font-medium text-[#f5f5f7] tabular-nums tracking-tight">
+                {formatDateByLang(data.dataAsOf, lang)}
+              </span>
+            </div>
+
+            {spx && (
+              <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1 text-xs text-zinc-400">
+                <span>
+                  {t.sp500}{' '}
+                  <strong className="tabular-nums font-semibold text-[#f5f5f7] ml-1">
+                    {spx.price.toLocaleString('en-US', { maximumFractionDigits: 0 })}
+                  </strong>
+                </span>
+                {spx.change1dPct !== null && (
+                  <span
+                    className={`tabular-nums font-medium ${
+                      spx.change1dPct >= 0 ? 'text-[#30D158]' : 'text-[#FF453A]'
+                    }`}
+                  >
+                    {spx.change1dPct >= 0 ? '+' : ''}
+                    {spx.change1dPct.toFixed(2)}% {t.today}
+                  </span>
+                )}
+                {spx.drawdown52wPct !== null && (
+                  <span className="hidden sm:inline tabular-nums text-zinc-400">
+                    {spx.drawdown52wPct.toFixed(1)}% {t.from1yHigh}
+                  </span>
+                )}
+                {data.spxRsi14 !== null && data.spxRsi14 !== undefined && (
+                  <span className="hidden md:inline tabular-nums text-zinc-500">
+                    RSI {data.spxRsi14.toFixed(0)}
+                  </span>
+                )}
+              </div>
+            )}
+          </div>
+
+          {/* Enlarged Centerpiece Gauge + Spacious Editorial & 2x2 Bento Action Scale */}
+          <div className="relative grid lg:grid-cols-12 gap-9 lg:gap-12 items-center">
+            <div className="lg:col-span-6 flex items-center justify-center py-1">
               <RiskGauge
                 score={data.totalScore}
                 delta1w={data.scoreDelta1w}
@@ -257,29 +303,29 @@ const App: React.FC = () => {
               />
             </div>
 
-            <div className="lg:col-span-7 space-y-5">
-              <div>
-                <h2 className="text-2xl sm:text-3xl font-bold text-white tracking-tight">
+            <div className="lg:col-span-6 space-y-6 lg:pl-2">
+              <div className="space-y-3">
+                <h2 className="text-[26px] sm:text-[32px] font-semibold text-[#f5f5f7] tracking-[-0.025em] leading-[1.15]">
                   {t.pulseTitle}
                 </h2>
-                <p className="text-[15px] text-slate-300 leading-relaxed mt-2.5 max-w-xl">
+                <p className="text-[15px] sm:text-[15.5px] text-zinc-300/90 leading-[1.7]">
                   {localizedSummary}
                 </p>
               </div>
 
               {data.termInverted && (
-                <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-3.5 py-2.5 flex items-start gap-2 text-xs text-amber-200">
-                  <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
-                  <span>{t.termWarning}</span>
+                <div className="rounded-2xl border border-[#FF9F0A]/28 bg-[#FF9F0A]/10 px-4 py-3 flex items-start gap-2.5 text-xs text-[#FFD60A]">
+                  <AlertTriangle className="w-4 h-4 text-[#FF9F0A] shrink-0 mt-0.5" />
+                  <span className="leading-relaxed">{t.termWarning}</span>
                 </div>
               )}
 
-              {/* Normalized 5-Zone Scale Guide (grouped cleanly into 4 intuitive cards) */}
+              {/* Spacious 2x2 Apple Bento Action Guide using human-friendly round ranges */}
               <div>
-                <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-2.5">
+                <div className="text-[11px] font-medium uppercase tracking-[0.12em] text-zinc-500 mb-3">
                   {t.howToRead}
                 </div>
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                <div className="grid grid-cols-2 gap-3">
                   {[
                     ACTION_ZONES[0],
                     ACTION_ZONES[1],
@@ -291,7 +337,7 @@ const App: React.FC = () => {
                       ? currentZone.id === 'pullback' || currentZone.id === 'panic'
                       : zone.id === currentZone.id;
                     const zCopy = getZoneCopy(zone.id, lang);
-                    const displayRange = isDipCard ? '70+ / 80+' : zone.range;
+                    const displayRange = isDipCard ? '70+' : zone.range;
                     const displayTitle = isDipCard
                       ? lang === 'zh'
                         ? '分批抄底'
@@ -299,35 +345,42 @@ const App: React.FC = () => {
                       : zCopy.label;
                     const displayHint = isDipCard
                       ? lang === 'zh'
-                        ? '70+ 试探 · 80+ 重仓黄金坑'
-                        : '70+ scale in · 80+ prime buy'
+                        ? '70–80 试探 · 80+ 重仓黄金坑'
+                        : '70–80 scale in · 80+ prime buy'
                       : zCopy.hint;
                     return (
                       <div
                         key={zone.id}
-                        className="rounded-xl p-3 border transition-all"
+                        className="rounded-2xl p-3.5 sm:p-4 border transition-all"
                         style={{
-                          backgroundColor: isActive ? zone.softBg : 'rgba(15, 23, 42, 0.48)',
-                          borderColor: isActive ? zone.border : 'rgba(51, 65, 85, 0.45)'
+                          backgroundColor: isActive ? zone.softBg : 'rgba(255, 255, 255, 0.028)',
+                          borderColor: isActive ? zone.border : 'rgba(255, 255, 255, 0.07)'
                         }}
                       >
-                        <div className="flex items-center justify-between gap-1">
-                          <span className="text-xs font-bold mono" style={{ color: zone.color }}>
+                        <div className="flex items-center justify-between gap-2">
+                          <span
+                            className="text-[13px] font-semibold tabular-nums"
+                            style={{ color: zone.color }}
+                          >
                             {displayRange}
                           </span>
                           {isActive && (
                             <span
-                              className="text-[9px] font-bold uppercase tracking-wider shrink-0"
+                              className="inline-flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider shrink-0"
                               style={{ color: zone.color }}
                             >
+                              <span
+                                className="w-1.5 h-1.5 rounded-full"
+                                style={{ backgroundColor: zone.color }}
+                              />
                               {t.now}
                             </span>
                           )}
                         </div>
-                        <div className="text-xs font-semibold text-white mt-1 truncate">
+                        <div className="text-[13px] font-semibold text-[#f5f5f7] mt-1.5">
                           {displayTitle}
                         </div>
-                        <div className="text-[11px] text-slate-400 mt-1 leading-snug">
+                        <div className="text-[11.5px] text-zinc-400 mt-1 leading-relaxed">
                           {displayHint}
                         </div>
                       </div>
@@ -335,36 +388,6 @@ const App: React.FC = () => {
                   })}
                 </div>
               </div>
-
-              {/* One clean S&P 500 reference line */}
-              {spx && (
-                <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-slate-400 pt-0.5">
-                  <span>
-                    {t.sp500}{' '}
-                    <strong className="mono text-white ml-1">
-                      {spx.price.toLocaleString('en-US', { maximumFractionDigits: 0 })}
-                    </strong>
-                  </span>
-                  {spx.change1dPct !== null && (
-                    <span
-                      className={`mono font-medium ${
-                        spx.change1dPct >= 0 ? 'text-emerald-400' : 'text-rose-400'
-                      }`}
-                    >
-                      {spx.change1dPct >= 0 ? '+' : ''}
-                      {spx.change1dPct.toFixed(2)}% {t.today}
-                    </span>
-                  )}
-                  {spx.drawdown52wPct !== null && (
-                    <span className="mono text-slate-400">
-                      {spx.drawdown52wPct.toFixed(1)}% {t.from1yHigh}
-                    </span>
-                  )}
-                  {data.spxRsi14 !== null && data.spxRsi14 !== undefined && (
-                    <span className="mono text-slate-500">RSI {data.spxRsi14.toFixed(0)}</span>
-                  )}
-                </div>
-              )}
             </div>
           </div>
         </section>
@@ -381,9 +404,11 @@ const App: React.FC = () => {
 
         {/* Section 3: 4 Core Drivers */}
         <section className="space-y-4">
-          <div className="flex items-baseline justify-between gap-3">
-            <h2 className="text-lg font-semibold text-white">{t.keyDrivers}</h2>
-            <span className="text-xs text-slate-500">
+          <div className="flex items-baseline justify-between gap-3 px-0.5">
+            <h2 className="text-[19px] font-semibold tracking-[-0.015em] text-[#f5f5f7]">
+              {t.keyDrivers}
+            </h2>
+            <span className="text-xs text-zinc-500 tabular-nums">
               {data.liveCount}/{data.totalCount} {t.feedsLive}
             </span>
           </div>
@@ -400,16 +425,16 @@ const App: React.FC = () => {
           <button
             type="button"
             onClick={() => setShowDetails((prev) => !prev)}
-            className="w-full panel-subtle hover:border-slate-600/80 rounded-2xl px-5 py-4 flex items-center justify-between gap-4 text-left transition-all cursor-pointer"
+            className="w-full panel-subtle hover:border-white/[0.15] hover:bg-white/[0.045] rounded-[22px] px-6 py-4.5 flex items-center justify-between gap-4 text-left transition-all cursor-pointer"
           >
             <div>
-              <div className="text-sm font-semibold text-slate-100">
+              <div className="text-sm font-semibold text-[#f5f5f7]">
                 {showDetails ? t.hideMore : t.showMore}
               </div>
-              <div className="text-xs text-slate-400 mt-0.5">{t.moreSub}</div>
+              <div className="text-xs text-zinc-400 mt-1">{t.moreSub}</div>
             </div>
             <ChevronDown
-              className={`w-5 h-5 text-slate-400 shrink-0 transition-transform duration-200 ${
+              className={`w-5 h-5 text-zinc-400 shrink-0 transition-transform duration-200 ${
                 showDetails ? 'rotate-180' : ''
               }`}
             />
@@ -418,8 +443,8 @@ const App: React.FC = () => {
           {showDetails && (
             <div className="space-y-6 pt-1">
               {extraIndicators.length > 0 && (
-                <div className="space-y-3">
-                  <h3 className="text-sm font-semibold text-slate-300">
+                <div className="space-y-3.5">
+                  <h3 className="text-sm font-semibold text-zinc-300 px-0.5">
                     {t.supportingIndicators}
                   </h3>
                   <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -432,14 +457,14 @@ const App: React.FC = () => {
 
               <MarketInternals context={data.marketContext} lang={lang} />
 
-              <div className="panel rounded-2xl p-6">
-                <div className="flex items-center gap-3 mb-4">
-                  <div className="p-2 rounded-xl bg-slate-800/80 border border-slate-700/70 text-blue-400">
+              <div className="panel rounded-[26px] p-6 sm:p-7">
+                <div className="flex items-center gap-3 mb-5">
+                  <div className="p-2 rounded-xl bg-white/[0.06] border border-white/[0.09] text-[#64D2FF]">
                     <Database className="w-4 h-4" />
                   </div>
                   <div>
-                    <h3 className="text-base font-semibold text-white">{t.sourcesTitle}</h3>
-                    <p className="text-xs text-slate-400">{t.sourcesSub}</p>
+                    <h3 className="text-base font-semibold text-[#f5f5f7]">{t.sourcesTitle}</h3>
+                    <p className="text-xs text-zinc-400 mt-0.5">{t.sourcesSub}</p>
                   </div>
                 </div>
 
@@ -459,13 +484,13 @@ const App: React.FC = () => {
                         href={source.uri}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="group flex items-start justify-between gap-3 p-3.5 rounded-xl bg-slate-950/50 border border-slate-800/70 hover:border-blue-500/40 hover:bg-slate-900/70 transition-all"
+                        className="group flex items-start justify-between gap-3 p-3.5 rounded-2xl bg-white/[0.028] border border-white/[0.065] hover:border-white/[0.16] hover:bg-white/[0.05] transition-all"
                       >
                         <div className="min-w-0">
-                          <div className="text-slate-200 text-xs font-semibold truncate group-hover:text-white">
+                          <div className="text-zinc-200 text-xs font-semibold truncate group-hover:text-white">
                             {source.title}
                           </div>
-                          <div className="flex items-center gap-2 text-[10px] text-slate-500 mt-1">
+                          <div className="flex items-center gap-2 text-[11px] text-zinc-500 mt-1">
                             <span className="truncate">{source.provider}</span>
                             {freqLabel && (
                               <>
@@ -476,35 +501,35 @@ const App: React.FC = () => {
                             {source.asOf && (
                               <>
                                 <span>·</span>
-                                <span className="text-emerald-400/90 mono">
+                                <span className="text-[#30D158]/90 tabular-nums">
                                   {formatDateByLang(source.asOf, lang)}
                                 </span>
                               </>
                             )}
                           </div>
                         </div>
-                        <ExternalLink className="w-3.5 h-3.5 text-slate-600 group-hover:text-blue-400 shrink-0 mt-0.5 transition-colors" />
+                        <ExternalLink className="w-3.5 h-3.5 text-zinc-600 group-hover:text-zinc-300 shrink-0 mt-0.5 transition-colors" />
                       </a>
                     );
                   })}
                 </div>
               </div>
 
-              <div className="panel-subtle rounded-2xl px-5 py-4 text-xs text-slate-400 leading-relaxed space-y-1.5">
-                <div className="font-semibold text-slate-200">{t.methodTitle}</div>
+              <div className="panel-subtle rounded-[22px] px-6 py-4.5 text-xs text-zinc-400 leading-relaxed space-y-1.5">
+                <div className="font-semibold text-zinc-200">{t.methodTitle}</div>
                 <p>{t.methodBody}</p>
               </div>
             </div>
           )}
         </section>
 
-        {/* Minimal Footer Disclaimer */}
-        <footer className="pt-4 border-t border-slate-800/60 flex flex-col sm:flex-row items-center justify-between gap-2 text-[11px] text-slate-500">
+        {/* Minimal Apple-style Footer Disclaimer */}
+        <footer className="pt-5 border-t border-white/[0.07] flex flex-col sm:flex-row items-center justify-between gap-2 text-[11px] text-zinc-500">
           <div className="inline-flex items-center gap-1.5">
-            <AlertTriangle className="w-3.5 h-3.5 text-amber-500/70 shrink-0" />
+            <AlertTriangle className="w-3.5 h-3.5 text-zinc-500 shrink-0" />
             <span>{t.disclaimer}</span>
           </div>
-          <span className="shrink-0">
+          <span className="shrink-0 tabular-nums">
             {t.footerRight} · v{data.methodologyVersion}
           </span>
         </footer>

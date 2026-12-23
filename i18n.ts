@@ -305,7 +305,7 @@ export const buildLocalizedSummary = (
       return '市场情绪偏热（40 分以下），恐慌偏低、股价偏强。此时追高性价比不高，建议管住手，耐心等待回调。';
     }
     if (totalScore < 70) {
-      return '当前处于平时正常的 40–69 分区间，既没有过热狂热，也未到恐慌打折。按原定计划稳健持有即可。';
+      return '当前处于平时正常的 40–70 分区间，既没有过热狂热，也未到恐慌打折。按原定计划稳健持有即可。';
     }
     if (totalScore < 80) {
       return termInverted
@@ -324,7 +324,7 @@ export const buildLocalizedSummary = (
     return 'Market sentiment is running hot (<40) with low volatility. Avoid chasing highs here and wait for better pullbacks.';
   }
   if (totalScore < 70) {
-    return 'The market sits in its normal 40–69 everyday range — neither overheated euphoria nor panic discount. Stick to your plan.';
+    return 'The market sits in its normal 40–70 everyday range — neither overheated euphoria nor panic discount. Stick to your plan.';
   }
   if (totalScore < 80) {
     return termInverted
@@ -342,6 +342,7 @@ export const UI_TEXT = {
     live: 'Live',
     liveIntraday: 'Live Intraday',
     todayTag: 'Intraday',
+    eodTag: 'Latest Close',
     intraday: 'Intraday',
     refresh: 'Refresh',
     loading: 'Loading live market data...',
@@ -427,6 +428,7 @@ export const UI_TEXT = {
     live: '实时',
     liveIntraday: '盘中实时',
     todayTag: '盘中',
+    eodTag: '最新收盘',
     intraday: '盘中实时',
     refresh: '刷新',
     loading: '正在加载实时市场数据...',

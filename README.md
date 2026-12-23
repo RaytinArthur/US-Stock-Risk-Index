@@ -6,10 +6,10 @@ A live US equity market risk monitor built with **React 19**, **Vite 6**, **Tail
 
 The headline **0–100 Normalized Market Timing Index** blends three real-time dimensions — **S&P 500 Price Drawdown & RSI Oversold (48%)**, **Options Panic & Term Slope (40%)**, and **U.S. Treasury OFR Financial Stress (12%)** — while displaying slow valuation/macro series (`Shiller CAPE`, `10Y–2Y`, `10Y TIPS`, `HY OAS`, `SKEW`) separately as reference context:
 
-- **`0–19`**: Extreme Froth / Escape Top (e.g. Jan 2018 parabolic top = `12`)
-- **`20–39`**: Overheated / Caution — avoid chasing highs (e.g. Nov 2021 top = `27`, Jul 2024 top = `28`)
-- **`40–69`**: Normal Everyday Range (mostly `40–60`)
-- **`70–79`**: Pullback / Start Scaling In (e.g. Oct 2023 = `70`, Mar 2026 = `76`)
+- **`0–20`**: Extreme Froth / Escape Top (e.g. Jan 2018 parabolic top = `12`)
+- **`20–40`**: Overheated / Caution — avoid chasing highs (e.g. Nov 2021 top = `27`, Jul 2024 top = `28`)
+- **`40–70`**: Normal Everyday Range (mostly `40–60`)
+- **`70–80`**: Pullback / Start Scaling In (e.g. Oct 2023 = `70`, Mar 2026 = `76`)
 - **`80+`**: Once-Every-1–2-Years Extreme Panic / Prime Dip-Buy (Oct 2022 bear bottom = `83`, Dec 2018 = `86`, Apr 2025 tariff crash = `90`, Mar 2020 COVID crash = `98`)
 
 | Indicator | Weight | Source | Frequency |

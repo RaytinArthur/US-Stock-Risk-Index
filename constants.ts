@@ -10,57 +10,57 @@ export interface RiskThreshold {
   border: string;
 }
 
-// Unified 0–100 Normalized Scale:
-// 0–19:  Extreme Froth / Escape Top (Rose Red)
-// 20–39: Overheated / Caution (Amber)
-// 40–69: Normal Market (Sky Blue)
-// 70–79: Pullback / Start Scaling In (Teal)
-// 80–100: Extreme Panic / Prime Dip-Buy (Emerald Green)
+// Apple iOS/macOS Dark System Palette — Unified 0–100 Normalized Scale:
+// 0–20:   Extreme Froth / Escape Top (System Red)
+// 20–40:  Overheated / Caution (System Orange)
+// 40–70:  Normal Market (System Cyan/Blue)
+// 70–80:  Pullback / Start Scaling In (System Mint)
+// 80+:    Extreme Panic / Prime Dip-Buy (System Green)
 export const RISK_THRESHOLDS: RiskThreshold[] = [
   {
     id: 'escape',
     min: 0,
     max: 20,
     level: RiskLevel.EXTREME_FROTH,
-    color: '#ef4444',
-    softBg: 'rgba(239, 68, 68, 0.13)',
-    border: 'rgba(239, 68, 68, 0.34)'
+    color: '#FF453A',
+    softBg: 'rgba(255, 69, 58, 0.12)',
+    border: 'rgba(255, 69, 58, 0.28)'
   },
   {
     id: 'overheat',
     min: 20,
     max: 40,
     level: RiskLevel.OVERHEATED,
-    color: '#f59e0b',
-    softBg: 'rgba(245, 158, 11, 0.12)',
-    border: 'rgba(245, 158, 11, 0.32)'
+    color: '#FF9F0A',
+    softBg: 'rgba(255, 159, 10, 0.12)',
+    border: 'rgba(255, 159, 10, 0.28)'
   },
   {
     id: 'normal',
     min: 40,
     max: 70,
     level: RiskLevel.NORMAL,
-    color: '#38bdf8',
-    softBg: 'rgba(56, 189, 248, 0.11)',
-    border: 'rgba(56, 189, 248, 0.30)'
+    color: '#64D2FF',
+    softBg: 'rgba(100, 210, 255, 0.11)',
+    border: 'rgba(100, 210, 255, 0.28)'
   },
   {
     id: 'pullback',
     min: 70,
     max: 80,
     level: RiskLevel.PULLBACK,
-    color: '#10b981',
-    softBg: 'rgba(16, 185, 129, 0.12)',
-    border: 'rgba(16, 185, 129, 0.32)'
+    color: '#32D74B',
+    softBg: 'rgba(50, 215, 75, 0.12)',
+    border: 'rgba(50, 215, 75, 0.28)'
   },
   {
     id: 'panic',
     min: 80,
     max: 100,
     level: RiskLevel.EXTREME_PANIC,
-    color: '#22c55e',
-    softBg: 'rgba(34, 197, 94, 0.15)',
-    border: 'rgba(34, 197, 94, 0.38)'
+    color: '#30D158',
+    softBg: 'rgba(48, 209, 88, 0.15)',
+    border: 'rgba(48, 209, 88, 0.34)'
   }
 ];
 
@@ -73,26 +73,26 @@ export const getRiskThreshold = (score: number): RiskThreshold => {
   );
 };
 
-// Individual indicator card colors (higher subScore = more stress/elevated reading)
+// Individual indicator card colors (Apple System Palette)
 export const getIndicatorTone = (subScore: number) => {
   if (subScore >= 75) {
     return {
-      color: '#f97316',
-      softBg: 'rgba(249, 115, 22, 0.13)',
-      border: 'rgba(249, 115, 22, 0.32)'
+      color: '#FF9F0A',
+      softBg: 'rgba(255, 159, 10, 0.12)',
+      border: 'rgba(255, 159, 10, 0.26)'
     };
   }
   if (subScore >= 48) {
     return {
-      color: '#eab308',
-      softBg: 'rgba(234, 179, 8, 0.12)',
-      border: 'rgba(234, 179, 8, 0.30)'
+      color: '#FFD60A',
+      softBg: 'rgba(255, 214, 10, 0.11)',
+      border: 'rgba(255, 214, 10, 0.24)'
     };
   }
   return {
-    color: '#38bdf8',
-    softBg: 'rgba(56, 189, 248, 0.11)',
-    border: 'rgba(56, 189, 248, 0.28)'
+    color: '#64D2FF',
+    softBg: 'rgba(100, 210, 255, 0.10)',
+    border: 'rgba(100, 210, 255, 0.24)'
   };
 };
 
@@ -106,9 +106,17 @@ export interface ActionZone {
   border: string;
 }
 
+const HUMAN_RANGES: Record<ZoneId, string> = {
+  escape: '0–20',
+  overheat: '20–40',
+  normal: '40–70',
+  pullback: '70–80',
+  panic: '80+'
+};
+
 export const ACTION_ZONES: ActionZone[] = RISK_THRESHOLDS.map((t) => ({
   id: t.id,
-  range: t.id === 'panic' ? '80+' : `${t.min}–${t.max - 1}`,
+  range: HUMAN_RANGES[t.id],
   min: t.min,
   max: t.id === 'panic' ? 101 : t.max,
   color: t.color,

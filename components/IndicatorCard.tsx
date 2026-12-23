@@ -42,9 +42,9 @@ const MiniTooltip: React.FC<MiniTooltipProps> = ({ active, payload, unit, decima
   if (!active || !payload?.length || !payload[0].payload) return null;
   const pt = payload[0].payload;
   return (
-    <div className="rounded-lg border border-slate-700/80 bg-slate-950/95 px-2.5 py-1.5 shadow-xl text-[11px]">
-      <div className="text-slate-400">{formatDateByLang(pt.date, lang)}</div>
-      <div className="font-bold mono text-white mt-0.5">
+    <div className="rounded-xl border border-white/[0.12] bg-[#141417]/95 backdrop-blur-xl px-3 py-2 shadow-2xl text-[11px]">
+      <div className="text-zinc-400 tabular-nums">{formatDateByLang(pt.date, lang)}</div>
+      <div className="font-semibold tabular-nums text-[#f5f5f7] mt-0.5">
         {formatIndicatorValue(pt.value, unit, decimals, signed)}
       </div>
     </div>
@@ -67,18 +67,18 @@ const IndicatorCard: React.FC<IndicatorCardProps> = ({ indicator, compact = true
   return (
     <article
       id={`indicator-${indicator.id}`}
-      className="panel rounded-2xl p-5 flex flex-col transition-all duration-200 hover:border-slate-600/80"
+      className="panel rounded-[24px] p-5 flex flex-col transition-all duration-200 hover:border-white/[0.16]"
     >
       {/* Clean Header */}
-      <div className="flex justify-between items-start gap-2 mb-3">
+      <div className="flex justify-between items-start gap-2 mb-3.5">
         <div className="min-w-0">
-          <h3 className="text-slate-100 font-semibold text-[15px] leading-tight truncate">
+          <h3 className="text-[#f5f5f7] font-semibold text-[15px] leading-tight truncate tracking-[-0.01em]">
             {copy.title}
           </h3>
-          <p className="text-[11px] text-slate-500 mt-0.5 truncate">{copy.subtitle}</p>
+          <p className="text-[11px] text-zinc-500 mt-0.5 truncate">{copy.subtitle}</p>
         </div>
         <span
-          className="shrink-0 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border whitespace-nowrap"
+          className="shrink-0 px-2.5 py-0.5 rounded-full text-[11px] font-medium border whitespace-nowrap"
           style={{
             backgroundColor: tone.softBg,
             color,
@@ -89,9 +89,9 @@ const IndicatorCard: React.FC<IndicatorCardProps> = ({ indicator, compact = true
         </span>
       </div>
 
-      {/* Big readable value + date */}
-      <div className="flex items-baseline justify-between gap-2 mb-3">
-        <span className="text-3xl font-bold mono tracking-tight text-white">
+      {/* Big readable SF Display value + date */}
+      <div className="flex items-baseline justify-between gap-2 mb-3.5">
+        <span className="text-[30px] font-semibold tabular-nums tracking-[-0.03em] text-[#f5f5f7]">
           {formatIndicatorValue(
             indicator.value,
             indicator.unit,
@@ -99,18 +99,18 @@ const IndicatorCard: React.FC<IndicatorCardProps> = ({ indicator, compact = true
             indicator.signed
           )}
         </span>
-        <span className="text-[11px] text-slate-500 mono shrink-0">
+        <span className="text-[11px] text-zinc-500 tabular-nums shrink-0">
           {formatDateByLang(indicator.asOf, lang, true)}
         </span>
       </div>
 
       {/* Clean Sparkline */}
-      <div className="h-[82px] w-full mb-3">
+      <div className="h-[80px] w-full mb-3.5">
         <ResponsiveContainer width="100%" height="100%">
           <AreaChart data={indicator.history} margin={{ top: 4, right: 2, left: 2, bottom: 0 }}>
             <defs>
               <linearGradient id={`grad-${indicator.id}`} x1="0" y1="0" x2="0" y2="1">
-                <stop offset="5%" stopColor={color} stopOpacity={0.26} />
+                <stop offset="5%" stopColor={color} stopOpacity={0.24} />
                 <stop offset="95%" stopColor={color} stopOpacity={0.01} />
               </linearGradient>
             </defs>
@@ -122,7 +122,7 @@ const IndicatorCard: React.FC<IndicatorCardProps> = ({ indicator, compact = true
               minTickGap={40}
               interval="preserveStartEnd"
               tickFormatter={(v) => formatAxisDateByLang(String(v), lang, isMonthly)}
-              tick={{ fill: '#64748b', fontSize: 10 }}
+              tick={{ fill: '#6E6E73', fontSize: 10 }}
             />
             <Tooltip
               content={
@@ -139,24 +139,24 @@ const IndicatorCard: React.FC<IndicatorCardProps> = ({ indicator, compact = true
               dataKey="value"
               baseValue="dataMin"
               stroke={color}
-              strokeWidth={1.85}
+              strokeWidth={1.8}
               fill={`url(#grad-${indicator.id})`}
               isAnimationActive={false}
-              activeDot={{ r: 3.5, fill: '#f8fafc', stroke: color, strokeWidth: 2 }}
+              activeDot={{ r: 3.5, fill: '#f5f5f7', stroke: color, strokeWidth: 2 }}
             />
           </AreaChart>
         </ResponsiveContainer>
       </div>
 
       {/* Single plain sentence */}
-      <p className="text-xs text-slate-400 leading-relaxed flex-1">
+      <p className="text-xs text-zinc-400 leading-relaxed flex-1">
         {copy.oneLiner}
       </p>
 
       {/* Extra details only inside expanded drawer */}
       {!compact && (
-        <div className="flex items-center justify-between gap-2 mt-3 pt-3 border-t border-slate-800/70 text-[11px] text-slate-500">
-          <span className="mono whitespace-nowrap shrink-0">
+        <div className="flex items-center justify-between gap-2 mt-3.5 pt-3 border-t border-white/[0.07] text-[11px] text-zinc-500">
+          <span className="tabular-nums whitespace-nowrap shrink-0">
             {indicator.weight > 0
               ? `${t.scoreLabel} ${indicator.subScore} · ${Math.round(indicator.weight * 100)}%`
               : `${t.contextOnly} · ${indicator.subScore}/100`}
@@ -165,7 +165,7 @@ const IndicatorCard: React.FC<IndicatorCardProps> = ({ indicator, compact = true
             href={indicator.sourceUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-1 text-slate-400 hover:text-blue-400 transition-colors min-w-0"
+            className="inline-flex items-center gap-1 text-zinc-400 hover:text-zinc-200 transition-colors min-w-0"
           >
             <span className="truncate">
               {indicator.sourceName.replace(' Global Markets', '').replace(' / ICE BofA', '')}
