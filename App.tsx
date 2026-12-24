@@ -1,12 +1,12 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
+  Anchor,
   ChevronDown,
   Database,
   ExternalLink,
   Info,
-  RefreshCw,
-  TrendingUp
+  RefreshCw
 } from 'lucide-react';
 import { fetchRealMarketData } from './services/marketService';
 import { RiskData } from './types';
@@ -77,8 +77,8 @@ const App: React.FC = () => {
   useEffect(() => {
     document.title =
       lang === 'zh'
-        ? '美股风险指数 — 实时市场风险监控'
-        : 'US Stock Risk Index — Live Market Risk Monitor';
+        ? '定海神针指数 (ANIX) — 美股实时择时监控'
+        : 'Anchor Needle Index (ANIX) — US Equity Timing Monitor';
     document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
   }, [lang]);
 
@@ -167,11 +167,14 @@ const App: React.FC = () => {
         <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 h-14 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
             <div className="w-7 h-7 rounded-[9px] bg-white/[0.08] border border-white/[0.12] flex items-center justify-center shrink-0">
-              <TrendingUp className="w-3.5 h-3.5 text-[#f5f5f7]" />
+              <Anchor className="w-3.5 h-3.5 text-[#f5f5f7]" />
             </div>
             <h1 className="text-[15px] sm:text-base font-semibold tracking-[-0.015em] text-[#f5f5f7] truncate">
               {t.appTitle}
             </h1>
+            <span className="inline-flex items-center rounded-md bg-white/[0.08] border border-white/[0.11] px-1.5 py-0.5 text-[10px] font-semibold tracking-[0.12em] text-zinc-200 shrink-0">
+              {t.ticker}
+            </span>
           </div>
 
           <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
@@ -305,9 +308,14 @@ const App: React.FC = () => {
 
             <div className="lg:col-span-6 space-y-6 lg:pl-2">
               <div className="space-y-3">
-                <h2 className="text-[26px] sm:text-[32px] font-semibold text-[#f5f5f7] tracking-[-0.025em] leading-[1.15]">
-                  {t.pulseTitle}
-                </h2>
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <h2 className="text-[26px] sm:text-[32px] font-semibold text-[#f5f5f7] tracking-[-0.025em] leading-[1.15]">
+                    {t.pulseTitle}
+                  </h2>
+                  <span className="inline-flex items-center rounded-full bg-white/[0.07] border border-white/[0.11] px-2.5 py-0.5 text-[11px] font-semibold tracking-[0.12em] text-zinc-300">
+                    {t.ticker}
+                  </span>
+                </div>
                 <p className="text-[15px] sm:text-[15.5px] text-zinc-300/90 leading-[1.7]">
                   {localizedSummary}
                 </p>

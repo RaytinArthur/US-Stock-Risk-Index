@@ -65,7 +65,7 @@ const RiskGauge: React.FC<RiskGaugeProps> = ({ score, delta1w, delta1m, lang }) 
           viewBox="0 0 340 206"
           className="w-full h-auto overflow-visible"
           role="img"
-          aria-label={`US Stock Risk Index gauge showing ${clampedScore} out of 100, ${threshold.level}`}
+          aria-label={`Anchor Needle Index (ANIX) gauge showing ${clampedScore} out of 100, ${threshold.level}`}
         >
           <defs>
             <linearGradient

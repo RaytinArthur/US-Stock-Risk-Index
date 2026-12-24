@@ -1044,22 +1044,22 @@ const buildCompositeHistory = (
 
 const buildAutoSummary = (totalScore: number, termInverted: boolean): string => {
   if (totalScore < 20) {
-    return 'Market euphoria is extreme (<20). Stocks are stretched far above trend with ultra-low fear — historically a high-risk zone where taking profits or trimming leverage makes sense.';
+    return 'ANIX is in extreme froth (<20). Stocks are stretched far above trend with ultra-low fear — historically a high-risk zone where taking profits or trimming leverage makes sense.';
   }
   if (totalScore < 40) {
-    return 'Sentiment is running hot (<40) with low volatility and stretched prices. Avoid chasing rallies here and wait for better pullbacks.';
+    return 'ANIX is running hot (<40) with low volatility and stretched prices. Avoid chasing rallies here and wait for better pullbacks.';
   }
   if (totalScore < 70) {
-    return 'The market sits in its normal 40–70 range — neither overheated euphoria nor panic discount. Stick to your regular investment plan.';
+    return 'ANIX sits in its normal 40–70 range — neither overheated euphoria nor panic discount. Stick to your regular investment plan.';
   }
   if (totalScore < 80) {
     return termInverted
-      ? 'A meaningful pullback has pushed the index into the 70+ dip-watch zone. Options remain inverted (>1.0), so scale in gradually rather than all at once.'
-      : 'A meaningful pullback has pushed the index into the 70+ dip-watch zone — historically a solid area to start scaling in.';
+      ? 'A meaningful pullback has pushed ANIX into the 70+ dip-watch zone. Options remain inverted (>1.0), so scale in gradually rather than all at once.'
+      : 'A meaningful pullback has pushed ANIX into the 70+ dip-watch zone — historically a solid area to start scaling in.';
   }
   return termInverted
-    ? 'Extreme fear (80+) — a rare once-every-1–2-years panic discount. Options remain inverted, so deploy heavy dip-buying tranches step by step.'
-    : 'Extreme fear (80+) — a rare once-every-1–2-years capitulation zone that has historically aligned with major S&P 500 bottoms.';
+    ? 'ANIX surged above 80 into extreme panic — a rare once-every-1–2-years panic discount. Options remain inverted, so deploy heavy dip-buying tranches step by step.'
+    : 'ANIX surged above 80 into extreme panic — a rare once-every-1–2-years capitulation zone that has historically aligned with major S&P 500 bottoms.';
 };
 
 // --- Main Risk Data Aggregator ---

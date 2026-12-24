@@ -1,10 +1,10 @@
-# US Stock Risk Index
+# Anchor Needle Index (ANIX) · 定海神针指数
 
-A live US equity market risk monitor built with **React 19**, **Vite 6**, **Tailwind CSS v4**, **Recharts**, and a **Vercel Serverless Function** (`/api/risk`).
+A live US equity market timing & risk monitor (**Anchor Needle Index / ANIX / 定海神针指数**) built with **React 19**, **Vite 6**, **Tailwind CSS v4**, **Recharts**, and a **Vercel Serverless Function** (`/api/risk`).
 
 ## Verified Live Data Sources (v3.0 Normalized Scale)
 
-The headline **0–100 Normalized Market Timing Index** blends three real-time dimensions — **S&P 500 Price Drawdown & RSI Oversold (48%)**, **Options Panic & Term Slope (40%)**, and **U.S. Treasury OFR Financial Stress (12%)** — while displaying slow valuation/macro series (`Shiller CAPE`, `10Y–2Y`, `10Y TIPS`, `HY OAS`, `SKEW`) separately as reference context:
+The headline **0–100 Anchor Needle Index (ANIX)** blends three real-time dimensions — **S&P 500 Price Drawdown & RSI Oversold (48%)**, **Options Panic & Term Slope (40%)**, and **U.S. Treasury OFR Financial Stress (12%)** — while displaying slow valuation/macro series (`Shiller CAPE`, `10Y–2Y`, `10Y TIPS`, `HY OAS`, `SKEW`) separately as reference context:
 
 - **`0–20`**: Extreme Froth / Escape Top (e.g. Jan 2018 parabolic top = `12`)
 - **`20–40`**: Overheated / Caution — avoid chasing highs (e.g. Nov 2021 top = `27`, Jul 2024 top = `28`)
