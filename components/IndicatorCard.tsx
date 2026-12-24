@@ -158,7 +158,7 @@ const IndicatorCard: React.FC<IndicatorCardProps> = ({ indicator, compact = true
         <div className="flex items-center justify-between gap-2 mt-3.5 pt-3 border-t border-white/[0.07] text-[11px] text-zinc-500">
           <span className="tabular-nums whitespace-nowrap shrink-0">
             {indicator.weight > 0
-              ? `${t.scoreLabel} ${indicator.subScore} · ${Math.round(indicator.weight * 100)}%`
+              ? `${t.scoreLabel} ${indicator.subScore}/100`
               : `${t.contextOnly} · ${indicator.subScore}/100`}
           </span>
           <a

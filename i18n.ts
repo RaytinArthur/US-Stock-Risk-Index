@@ -416,9 +416,6 @@ export const UI_TEXT = {
     sourcesSub: 'Every metric pulls directly from free official public archives.',
     daily: 'Daily',
     monthly: 'Monthly',
-    methodTitle: 'How the Anchor Needle Index (ANIX) works (v3.0)',
-    methodBody:
-      'ANIX combines three fast real-time dimensions: S&P 500 Price Stretch & Oversold (48%: 1Y drawdown 22%, 50D MA distance 15%, 14D RSI 11%), Options Panic (40%: VIX 22%, VIX/VIX3M term slope 18%), and U.S. Treasury OFR Financial Stress (12%). Slow valuation metrics like Shiller CAPE are separated into Macro Context so they do not distort tactical bottom/top timing. Historical landmarks: Jan 2018 top = 12, Nov 2021 top = 27, Oct 2023 dip = 70, Mar 2026 dip = 76, Oct 2022 bear bottom = 83, Dec 2018 bottom = 86, Apr 2025 tariff bottom = 90, Mar 2020 COVID bottom = 98.',
     disclaimer:
       'For research and reference only — not financial advice. Past patterns do not guarantee future returns.',
     footerRight: 'Anchor Needle Index (ANIX) · Official public market data',
@@ -502,9 +499,6 @@ export const UI_TEXT = {
     sourcesSub: '所有指标均直连免费官方公开历史档案，无模拟兜底数据。',
     daily: '日频',
     monthly: '月频',
-    methodTitle: '定海神针指数（ANIX）评分说明（v3.0）',
-    methodBody:
-      '定海神针指数（ANIX）由三大实时维度合成：标普真实跌幅与超卖度（48%：近1年高点回撤 22%、50日均线偏离 15%、14日 RSI 11%）、期权恐慌度（40%：VIX 22%、VIX/VIX3M 期限斜率 18%）与美国财政部 OFR 金融压力（12%），把席勒 CAPE 等慢变量独立为长期估值参考，避免钝化短期买点。历史坐标验证：18年1月疯牛顶 12 分、21年11月大顶 27 分；23年10月回调底 70 分、26年3月回调底 76 分；22年10月熊市大底 83 分、18年12月加息底 86 分、25年4月关税底 90 分、20年3月疫情大底 98 分。',
     disclaimer: '仅供参考与研究，不构成投资建议。历史规律不代表未来表现。',
     footerRight: '定海神针指数 ANIX · 官方公开市场数据',
     ranges: { '3M': '3月', '1Y': '1年', '3Y': '3年', '5Y': '5年' }

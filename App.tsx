@@ -522,11 +522,6 @@ const App: React.FC = () => {
                   })}
                 </div>
               </div>
-
-              <div className="panel-subtle rounded-[22px] px-6 py-4.5 text-xs text-zinc-400 leading-relaxed space-y-1.5">
-                <div className="font-semibold text-zinc-200">{t.methodTitle}</div>
-                <p>{t.methodBody}</p>
-              </div>
             </div>
           )}
         </section>
